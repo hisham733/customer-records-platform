@@ -1,0 +1,52 @@
+# Secrets and local configuration
+.env
+*.env.local
+
+# Host data (bind mounts)
+data/**
+!data/**/
+!data/**/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+
+# Node
+node_modules/
+frontend/dist/
+frontend/coverage/
+npm-debug.log*
+
+# Script logs
+scripts/logs/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Backups and certificates copied out of containers
+caddy-root.crt
+*.partial
+
+# Build artifacts
+*.tsbuildinfo
+
+# Local agent tooling and internal working notes (not part of the product)
+.opencode/
+session-analysis/
+design-export/
+docs/evidence/
+
+# Test/browser artifacts
+frontend/test-results/
+frontend/playwright-report/

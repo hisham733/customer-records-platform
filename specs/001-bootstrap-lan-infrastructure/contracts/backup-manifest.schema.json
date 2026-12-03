@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://records.office.lan/contracts/backup-manifest.schema.json",
+  "title": "Backup Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "set_name",
+    "status",
+    "started_at",
+    "finished_at",
+    "app_version",
+    "database",
+    "attachments",
+    "legacy_import",
+    "host"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "set_name": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{6}$"
+    },
+    "status": { "enum": ["partial", "success", "failed"] },
+    "started_at": { "type": "string", "format": "date-time" },
+    "finished_at": { "type": ["string", "null"], "format": "date-time" },
+    "app_version": { "type": "string" },
+    "db_revision": { "type": "string" },
+    "label": { "type": ["string", "null"], "maxLength": 100 },
+    "error": { "type": ["string", "null"], "maxLength": 500 },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hostname", "site_address"],
+      "properties": {
+        "hostname": { "type": "string" },
+        "site_address": { "type": "string" }
+      }
+    },
+    "database": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dump_file", "size_bytes", "table_rows"],
+      "properties": {
+        "dump_file": { "const": "database.dump" },
+        "size_bytes": { "type": "integer", "minimum": 0 },
+        "table_rows": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "attachments": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "file_count", "size_bytes"],
+      "properties": {
+        "path": { "type": "string" },
+        "file_count": { "type": "integer", "minimum": 0 },
+        "size_bytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "legacy_import": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "file_count", "size_bytes"],
+      "properties": {
+        "path": { "type": "string" },
+        "file_count": { "type": "integer", "minimum": 0 },
+        "size_bytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "duration_seconds": { "type": "integer", "minimum": 0 }
+  }
+}

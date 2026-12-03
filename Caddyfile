@@ -1,0 +1,21 @@
+{
+	skip_install_trust
+	admin off
+	default_sni {$SITE_ADDRESS}
+}
+
+(SITE) {
+	tls internal
+	encode gzip
+
+	@api path /api/* /f/* /healthz /readyz
+	reverse_proxy @api backend:8000
+
+	reverse_proxy frontend:80
+}
+
+{$SITE_ADDRESS:records.office.lan} {
+	import SITE
+}
+
+# __SITE_IP__

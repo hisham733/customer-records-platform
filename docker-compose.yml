@@ -1,0 +1,125 @@
+name: records-platform
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  preflight:
+    build: ./backend
+    restart: "no"
+    entrypoint: ["python", "-m", "app.preflight"]
+    environment:
+      ATTACHMENT_ROOT: /data/attachments
+      LEGACY_IMPORT_ROOT: /data/legacy-import
+    volumes:
+      - ${DATA_ROOT}/attachments:/data/attachments
+      - ${DATA_ROOT}/legacy-import:/data/legacy-import:ro
+      - ${DATA_ROOT}/imports:/data/imports
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      ATTACHMENT_ROOT: /data/attachments
+      LEGACY_IMPORT_ROOT: /data/legacy-import
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      UPLOAD_CHUNK_BYTES: ${UPLOAD_CHUNK_BYTES:-1048576}
+      IMPORT_STAGING_ROOT: /data/imports
+      LEGACY_PATH_MAP: ${LEGACY_PATH_MAP:-}
+      MAX_WORKBOOK_BYTES: ${MAX_WORKBOOK_BYTES:-52428800}
+      MAX_IMPORT_ROWS: ${MAX_IMPORT_ROWS:-50000}
+      APP_VERSION: ${APP_VERSION}
+      LOG_LEVEL: INFO
+      SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-records_session}
+      SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-30}
+      SESSION_MAX_HOURS: ${SESSION_MAX_HOURS:-12}
+      PASSWORD_MIN_LENGTH: ${PASSWORD_MIN_LENGTH:-12}
+      LOCKOUT_THRESHOLD: ${LOCKOUT_THRESHOLD:-5}
+      LOCKOUT_MINUTES: ${LOCKOUT_MINUTES:-15}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      INITIAL_ADMIN_USERNAME: ${INITIAL_ADMIN_USERNAME:-admin}
+      INITIAL_ADMIN_FULL_NAME: ${INITIAL_ADMIN_FULL_NAME:-Administrator}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
+      BACKUP_ENABLED: ${BACKUP_ENABLED:-true}
+      BACKUP_TIME: ${BACKUP_TIME:-02:00}
+      BACKUP_RETENTION_SETS: ${BACKUP_RETENTION_SETS:-30}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      BACKUP_STATUS_ROOT: /data/backups
+    volumes:
+      - ${DATA_ROOT}/attachments:/data/attachments
+      - ${DATA_ROOT}/legacy-import:/data/legacy-import
+      - ${DATA_ROOT}/imports:/data/imports
+      - ${BACKUP_DIR}:/data/backups
+    depends_on:
+      preflight:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  caddy:
+    build:
+      context: .
+      dockerfile: caddy/Dockerfile
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+      SITE_IP: ${SITE_IP:-}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 443 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

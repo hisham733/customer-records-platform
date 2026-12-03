@@ -1,0 +1,907 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Cloud design concept — سجل العملاء</title>
+  <style>
+    @font-face { font-family: 'Amiri'; font-weight: 400; font-display: swap; src: url('/fonts/amiri-400-arabic.woff2') format('woff2'); }
+    @font-face { font-family: 'Amiri'; font-weight: 700; font-display: swap; src: url('/fonts/amiri-700-arabic.woff2') format('woff2'); }
+    @font-face { font-family: 'IBM Plex Sans Arabic'; font-weight: 400; font-display: swap; src: url('/fonts/ibm-plex-sans-arabic-400-arabic.woff2') format('woff2'); }
+    @font-face { font-family: 'IBM Plex Sans Arabic'; font-weight: 500; font-display: swap; src: url('/fonts/ibm-plex-sans-arabic-500-arabic.woff2') format('woff2'); }
+    @font-face { font-family: 'IBM Plex Sans Arabic'; font-weight: 600; font-display: swap; src: url('/fonts/ibm-plex-sans-arabic-600-arabic.woff2') format('woff2'); }
+
+    :root {
+      --page: #F7F5EF;
+      --card: #FFFEFA;
+      --muted: #ECE8DD;
+      --line: #E2DCCE;
+      --ink: #0B1B2B;
+      --ink2: #44515E;
+      --ink3: #7A8794;
+      --navy: #0B2239;
+      --navy2: #123653;
+      --on-navy: #EAF1F7;
+      --action: #0B2239;
+      --on-action: #FFF9F0;
+      --green: #0F5132;
+      --green-soft: #E6F2EC;
+      --brass: #B08A3E;
+      --danger: #B42318;
+      --warning: #B54708;
+      --preview: #EAE6DC;
+      --shadow-sm: 0 1px 2px rgba(11, 27, 43, .06);
+      --shadow-md: 0 10px 28px -14px rgba(11, 27, 43, .22);
+      --shadow-lg: 0 28px 70px -30px rgba(11, 27, 43, .32);
+      --ease: cubic-bezier(.2, .8, .2, 1);
+    }
+
+    [data-theme="dark"] {
+      --page: #0A1218;
+      --card: #0F1B24;
+      --muted: #152530;
+      --line: #25343F;
+      --ink: #EAF1F7;
+      --ink2: #A9BAC8;
+      --ink3: #718494;
+      --navy: #0B2239;
+      --on-navy: #EAF1F7;
+      --action: #7E8A96;
+      --on-action: #1E1915;
+      --green: #6FC59A;
+      --green-soft: #123126;
+      --brass: #C9A45C;
+      --danger: #F17B72;
+      --warning: #F0B45A;
+      --preview: #060C11;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--preview);
+      color: var(--ink);
+      font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+      font-size: 15px;
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input { font: inherit; }
+    a { color: inherit; text-decoration: none; }
+    .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+
+    /* ---------- review bar ---------- */
+    .preview-bar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: color-mix(in srgb, var(--card) 88%, transparent);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(10px);
+    }
+    .preview-bar__inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .preview-brand { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; }
+    .preview-brand .mark { width: 22px; height: 22px; border-radius: 7px; background: var(--action); color: var(--on-action); display: inline-flex; align-items: center; justify-content: center; }
+    .preview-brand .mark .ico { width: 13px; height: 13px; }
+    .preview-tag { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: var(--muted); color: var(--ink2); }
+    .preview-tabs { display: flex; gap: 4px; margin-inline-start: 8px; }
+    .preview-tabs a { font-size: 12px; font-weight: 600; color: var(--ink2); padding: 6px 10px; border-radius: 8px; }
+    .preview-tabs a:hover { background: var(--muted); color: var(--ink); }
+    .preview-actions { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; }
+    .theme-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--ink2); font-size: 11px; font-weight: 600; cursor: pointer; }
+    .theme-btn:hover { color: var(--ink); }
+    .theme-btn .ico { width: 14px; height: 14px; }
+
+    .preview { padding: 22px 20px 70px; display: flex; flex-direction: column; gap: 34px; align-items: center; }
+    .screen-label { width: 100%; max-width: 1280px; display: flex; align-items: baseline; gap: 10px; color: var(--ink2); font-size: 12px; font-weight: 600; }
+    .screen-label span { color: var(--ink3); font-size: 10px; font-weight: 500; }
+    .screen {
+      width: 100%;
+      max-width: 1280px;
+      background: var(--page);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: var(--shadow-lg);
+      scroll-margin-top: 72px;
+    }
+
+    /* ---------- shell ---------- */
+    .app { display: flex; min-height: 760px; }
+    .sidebar { width: 264px; flex: 0 0 264px; border-inline-end: 1px solid var(--line); display: flex; flex-direction: column; background: var(--page); }
+    .sidebar-brand { display: flex; align-items: center; gap: 12px; padding: 20px; }
+    .logo-tile { width: 40px; height: 40px; border-radius: 10px; background: #FBF9F4; padding: 4px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .05); flex: 0 0 auto; }
+    .logo-tile img { width: 100%; height: 100%; object-fit: contain; border-radius: 6px; display: block; }
+    .brand-name { font-family: 'Amiri', serif; font-weight: 700; font-size: 17px; line-height: 1.2; }
+    .brand-sub { font-size: 10px; color: var(--ink3); margin-top: 2px; }
+    .nav { flex: 1; padding: 6px 12px 12px; display: flex; flex-direction: column; gap: 18px; }
+    .nav-label { font-size: 10px; font-weight: 600; color: var(--ink3); padding: 0 12px 4px; }
+    .nav-item { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: 13px; font-weight: 500; color: var(--ink2); }
+    .nav-item .ico { width: 17px; height: 17px; }
+    .nav-item:hover { background: var(--muted); color: var(--ink); }
+    .nav-item.is-active { background: var(--action); color: var(--on-action); box-shadow: var(--shadow-sm); }
+    .sidebar-user { margin: 12px; padding: 12px 10px 0; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+    .sidebar-user .meta { min-width: 0; flex: 1; }
+    .sidebar-user .name { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sidebar-user .role { font-size: 10px; color: var(--ink3); }
+    .sidebar-user .logout { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; border-radius: 8px; color: var(--ink3); cursor: pointer; }
+    .sidebar-user .logout:hover { background: var(--muted); color: var(--ink); }
+
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .topbar { display: flex; align-items: center; gap: 12px; padding: 13px 24px; border-bottom: 1px solid var(--line); }
+    .topbar .mobile-logo { display: none; align-items: center; gap: 9px; }
+    .search { display: flex; align-items: center; gap: 8px; width: 320px; height: 38px; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 0 12px; color: var(--ink3); font-size: 12px; }
+    .search .ico { width: 14px; height: 14px; }
+    .search kbd { margin-inline-start: auto; font-family: inherit; font-size: 10px; color: var(--ink3); border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; }
+    .topbar-actions { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; }
+    .status { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink2); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block; }
+    .icon-btn { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 9px; border: 0; background: transparent; color: var(--ink2); position: relative; cursor: pointer; }
+    .icon-btn:hover { background: var(--muted); color: var(--ink); }
+    .icon-btn .ico { width: 17px; height: 17px; }
+    .icon-btn .notif { position: absolute; top: 6px; inset-inline-end: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--danger); }
+    .topbar .user-name { font-size: 11px; color: var(--ink2); }
+    .avatar { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-family: 'Amiri', serif; font-weight: 700; font-size: 12px; background: var(--navy); color: var(--on-navy); flex: 0 0 auto; }
+    .avatar--sm { width: 28px; height: 28px; font-size: 10px; }
+    .avatar--lg { width: 56px; height: 56px; font-size: 20px; }
+    .avatar--green { background: var(--green); color: #fff; }
+    .avatar--brass { background: var(--brass); color: #fff; }
+    .avatar--steel { background: #3E5C76; color: #fff; }
+
+    .content { width: 100%; max-width: 1152px; margin: 0 auto; padding: 22px 24px 28px; display: flex; flex-direction: column; gap: 16px; }
+    .overline { font-size: 10px; font-weight: 700; color: var(--brass); letter-spacing: 0; }
+    .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .page-title { font-family: 'Amiri', serif; font-weight: 700; font-size: 30px; line-height: 1.25; margin: 3px 0 2px; }
+    .page-desc { font-size: 12px; color: var(--ink2); }
+    .page-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid transparent; font-size: 13px; font-weight: 600; background: transparent; color: var(--ink); cursor: pointer; transition: .15s var(--ease); }
+    .btn .ico { width: 15px; height: 15px; }
+    .btn:hover { transform: translateY(-1px); }
+    .btn--primary { background: var(--action); color: var(--on-action); box-shadow: var(--shadow-sm); }
+    .btn--secondary { background: var(--card); border-color: var(--line); color: var(--ink); }
+    .btn--ghost { color: var(--ink2); }
+    .btn--ghost:hover { background: var(--muted); color: var(--ink); }
+    .btn--danger { color: var(--danger); }
+    .btn--sm { min-height: 34px; padding: 0 10px; font-size: 11px; }
+    .btn--icon { width: 34px; padding: 0; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 15px 16px; box-shadow: var(--shadow-sm); }
+    .kpi__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .kpi__label { font-size: 11px; font-weight: 600; color: var(--ink3); }
+    .kpi__value { font-size: 27px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; margin-top: 7px; }
+    .kpi__sub { font-size: 10px; color: var(--ink3); margin-top: 3px; }
+    .kpi__icon { width: 34px; height: 34px; border-radius: 10px; background: var(--muted); color: var(--action); display: inline-flex; align-items: center; justify-content: center; }
+    .kpi__icon .ico { width: 16px; height: 16px; }
+    .spark { width: 100%; height: 22px; margin-top: 9px; display: block; }
+
+    .quick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .quick { display: flex; align-items: center; gap: 11px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; box-shadow: var(--shadow-sm); }
+    .quick__icon { width: 38px; height: 38px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+    .quick__icon .ico { width: 17px; height: 17px; }
+    .quick--green .quick__icon { background: var(--green-soft); color: var(--green); }
+    .quick--navy .quick__icon { background: var(--muted); color: var(--action); }
+    .quick--brass .quick__icon { background: color-mix(in srgb, var(--brass) 14%, transparent); color: var(--brass); }
+    .quick__text { min-width: 0; }
+    .quick__title { display: block; font-size: 12px; font-weight: 600; }
+    .quick__hint { display: block; font-size: 10px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .grid-main { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; align-items: start; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-sm); overflow: hidden; }
+    .card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 15px 16px 0; }
+    .card__title { font-family: 'Amiri', serif; font-weight: 700; font-size: 18px; line-height: 1.3; }
+    .card__sub { font-size: 10px; color: var(--ink3); }
+    .card__body { padding: 14px 16px 16px; }
+
+    .table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .table th { text-align: start; font-size: 10px; font-weight: 600; color: var(--ink3); padding: 9px 16px; border-bottom: 1px solid var(--line); }
+    .table td { padding: 10px 16px; border-bottom: 1px solid var(--line); color: var(--ink2); }
+    .table tr:last-child td { border-bottom: 0; }
+    .table tbody tr:hover { background: var(--muted); }
+    .table th:last-child, .table td:last-child { text-align: end; }
+    .house { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--action); direction: ltr; display: inline-block; }
+    .name-cell { display: flex; align-items: center; gap: 9px; color: var(--ink); font-weight: 500; }
+    .mobile-cards { display: none; }
+
+    .pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 600; }
+    .pill--neutral { background: var(--muted); color: var(--ink2); }
+    .pill--green { background: var(--green-soft); color: var(--green); }
+    .pill--navy { background: var(--muted); color: var(--action); }
+    .pill--danger { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
+
+    .timeline { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px; }
+    .t-item { display: flex; gap: 10px; align-items: flex-start; }
+    .t-icon { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--muted); color: var(--action); flex: 0 0 auto; }
+    .t-icon .ico { width: 13px; height: 13px; }
+    .t-icon--green { background: var(--green-soft); color: var(--green); }
+    .t-title { font-size: 11px; font-weight: 600; line-height: 1.5; }
+    .t-meta { font-size: 10px; color: var(--ink3); }
+
+    .alert-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 11px; }
+    .alert-row:last-child { border-bottom: 0; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
+    .status-dot--green { background: var(--green); }
+    .status-dot--amber { background: var(--warning); }
+    .status-dot--navy { background: var(--action); }
+    .status-label { display: inline-flex; align-items: center; gap: 7px; color: var(--ink2); }
+    .progress { display: block; height: 6px; border-radius: 99px; background: var(--muted); overflow: hidden; width: 100%; }
+    .progress__bar { display: block; height: 100%; border-radius: 99px; background: var(--green); }
+
+    /* ---------- customer ---------- */
+    .breadcrumb { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--ink3); }
+    .customer-hero { display: flex; align-items: flex-start; gap: 16px; padding: 18px; flex-wrap: wrap; }
+    .customer-main { min-width: 0; flex: 1; }
+    .customer-name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .customer-name { font-family: 'Amiri', serif; font-weight: 700; font-size: 26px; line-height: 1.2; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; font-size: 11px; color: var(--ink2); }
+    .meta-item { display: inline-flex; align-items: center; gap: 4px; }
+    .meta-item .ico { width: 13px; height: 13px; color: var(--ink3); }
+    .customer-note { margin: 9px 0 0; font-size: 12px; color: var(--ink2); max-width: 560px; }
+    .hero-actions { margin-inline-start: auto; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+    .tabs { display: inline-flex; align-items: center; gap: 2px; padding: 4px; border-radius: 11px; border: 1px solid var(--line); background: var(--muted); }
+    .tab { padding: 6px 11px; border-radius: 8px; font-size: 11px; font-weight: 600; color: var(--ink2); }
+    .tab.is-active { background: var(--card); color: var(--ink); box-shadow: var(--shadow-sm); }
+    .detail-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; align-items: start; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 11px; }
+    .chips { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .chip { padding: 4px 9px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--ink2); font-size: 10px; font-weight: 600; }
+    .chip.is-active { background: var(--action); border-color: var(--action); color: var(--on-action); }
+    .toolbar-right { display: flex; align-items: center; gap: 6px; }
+    .toolbar-search { display: flex; align-items: center; gap: 6px; height: 32px; width: 190px; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 0 9px; color: var(--ink3); font-size: 10px; }
+    .toolbar-search .ico { width: 12px; height: 12px; }
+    .mobile-search { display: none; }
+    .view-toggle { display: inline-flex; padding: 3px; border-radius: 8px; border: 1px solid var(--line); background: var(--muted); }
+    .view-toggle span { width: 25px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; color: var(--ink3); }
+    .view-toggle span.is-active { background: var(--card); color: var(--action); box-shadow: var(--shadow-sm); }
+    .view-toggle .ico { width: 13px; height: 13px; }
+
+    .doc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; }
+    .doc { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-sm); transition: .15s var(--ease); }
+    .doc:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .doc__thumb { position: relative; height: 108px; display: flex; align-items: center; justify-content: center; background: linear-gradient(155deg, var(--muted), var(--card)); color: var(--action); }
+    .doc__thumb--image { background: linear-gradient(155deg, var(--green-soft), var(--muted)); color: var(--green); }
+    .doc__thumb--docx { background: linear-gradient(155deg, var(--muted), var(--card)); color: var(--green); }
+    .doc__thumb .ico { width: 34px; height: 34px; opacity: .9; }
+    .doc__tag { position: absolute; top: 7px; inset-inline-start: 7px; font-size: 9px; font-weight: 700; color: var(--ink2); background: color-mix(in srgb, var(--card) 90%, transparent); padding: 2px 5px; border-radius: 5px; }
+    .doc__body { padding: 9px 11px 8px; }
+    .doc__name { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .doc__meta { font-size: 9px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+    .doc__actions { display: flex; gap: 1px; border-top: 1px solid var(--line); padding: 5px; }
+    .doc__action { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 5px; font-size: 9px; font-weight: 600; color: var(--ink2); }
+    .doc__action:hover { background: var(--muted); color: var(--ink); }
+    .doc__action .ico { width: 11px; height: 11px; }
+    .doc--uploading .progress { margin-top: 5px; }
+    .dropzone { margin-top: 12px; border: 1px dashed var(--line); border-radius: 13px; padding: 20px 16px; text-align: center; background: var(--card); }
+    .dropzone__icon { width: 42px; height: 42px; border-radius: 50%; background: var(--green-soft); color: var(--green); display: inline-flex; align-items: center; justify-content: center; }
+    .dropzone h4 { font-family: 'Amiri', serif; font-weight: 700; font-size: 17px; margin: 8px 0 2px; }
+    .dropzone p { font-size: 10px; color: var(--ink3); margin: 0; }
+    .dropzone .btn { margin-top: 10px; }
+
+    .info-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 11px; }
+    .info-row:last-child { border-bottom: 0; }
+    .info-row span:first-child { color: var(--ink3); }
+    .info-row span:last-child { color: var(--ink); font-weight: 500; }
+
+    /* ---------- login ---------- */
+    .login-screen { display: grid; grid-template-columns: 1.04fr .96fr; min-height: 760px; }
+    .login-form-side { display: flex; align-items: center; justify-content: center; padding: 32px; }
+    .login-box { width: 100%; max-width: 380px; }
+    .login-box .mobile-logo { display: none; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .login-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 600; color: var(--action); background: var(--muted); padding: 3px 8px; border-radius: 6px; }
+    .login-title { font-family: 'Amiri', serif; font-weight: 700; font-size: 30px; line-height: 1.25; margin: 10px 0 2px; }
+    .login-sub { font-size: 12px; color: var(--ink2); margin: 0; }
+    .field { display: flex; flex-direction: column; gap: 5px; margin-top: 14px; }
+    .field label { font-size: 11px; font-weight: 600; color: var(--ink2); }
+    .input { height: 42px; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 0 12px; font-size: 15px; color: var(--ink); outline: none; }
+    .input:focus { border-color: var(--action); box-shadow: 0 0 0 3px color-mix(in srgb, var(--action) 16%, transparent); }
+    .field small { font-size: 10px; color: var(--ink3); }
+    .form-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 10px; }
+    .check { display: inline-flex; align-items: center; gap: 6px; color: var(--ink2); }
+    .check input { accent-color: var(--action); }
+    .link { color: var(--action); font-weight: 600; }
+    .login-submit { width: 100%; margin-top: 16px; min-height: 44px; }
+    .login-foot { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); margin-top: 18px; padding-top: 12px; font-size: 10px; color: var(--ink3); }
+    .login-foot .ico { width: 13px; height: 13px; }
+
+    .login-brand-side { position: relative; overflow: hidden; background: var(--navy); color: var(--on-navy); padding: 40px; display: flex; flex-direction: column; justify-content: space-between; }
+    .login-brand-side::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 18% 18%, rgba(255,255,255,.13), transparent 42%), radial-gradient(circle at 86% -6%, rgba(176,138,62,.34), transparent 46%), linear-gradient(160deg, rgba(255,255,255,.06), transparent 40%); }
+    .login-brand-side > * { position: relative; }
+    .brand-top { display: flex; align-items: center; gap: 12px; }
+    .brand-top .logo-tile { width: 48px; height: 48px; }
+    .brand-top .name { font-family: 'Amiri', serif; font-weight: 700; font-size: 18px; }
+    .brand-top .sub { font-size: 10px; color: color-mix(in srgb, var(--on-navy) 70%, transparent); }
+    .brand-headline { font-family: 'Amiri', serif; font-weight: 700; font-size: 32px; line-height: 1.35; max-width: 300px; margin: 42px 0 8px; }
+    .brand-copy { font-size: 12px; line-height: 1.9; color: color-mix(in srgb, var(--on-navy) 75%, transparent); max-width: 330px; margin: 0; }
+    .trust-list { list-style: none; padding: 0; margin: 26px 0 0; display: flex; flex-direction: column; gap: 9px; font-size: 11px; color: color-mix(in srgb, var(--on-navy) 86%, transparent); }
+    .trust-list li { display: flex; align-items: center; gap: 7px; }
+    .trust-list .ico { width: 14px; height: 14px; color: color-mix(in srgb, var(--on-navy) 65%, transparent); }
+    .brand-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid color-mix(in srgb, var(--on-navy) 16%, transparent); padding-top: 13px; font-size: 10px; color: color-mix(in srgb, var(--on-navy) 62%, transparent); }
+    .brand-foot span { display: inline-flex; align-items: center; gap: 5px; }
+
+    /* ---------- mobile ---------- */
+    .bottom-nav { display: none; }
+    .mobile-only { display: none; }
+
+    @media (max-width: 1023px) {
+      .sidebar { display: none; }
+      .topbar { padding: 11px 16px; }
+      .topbar .mobile-logo { display: flex; }
+      .search { display: none; }
+      .content { padding: 16px; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-main { grid-template-columns: 1fr; }
+      .detail-grid { grid-template-columns: 1fr; }
+      .doc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .login-screen { grid-template-columns: 1fr; }
+      .login-brand-side { display: none; }
+      .login-box .mobile-logo { display: flex; }
+      .app { min-height: auto; }
+      .bottom-nav {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        align-items: end;
+        border-top: 1px solid var(--line);
+        background: var(--card);
+        padding: 4px 8px max(6px, env(safe-area-inset-bottom));
+        gap: 2px;
+      }
+      .bn-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 48px; font-size: 9px; font-weight: 500; color: var(--ink3); }
+      .bn-item .ico { width: 18px; height: 18px; }
+      .bn-item.is-active { color: var(--action); }
+      .bn-item.is-active::before { content: ""; width: 22px; height: 2px; border-radius: 2px; background: var(--action); margin-bottom: 1px; }
+      .bn-fab { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+      .bn-fab .fab { width: 52px; height: 52px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--action); color: var(--on-action); box-shadow: var(--shadow-md); margin-top: -22px; }
+      .bn-fab .fab .ico { width: 22px; height: 22px; }
+      .bn-fab span { font-size: 9px; color: var(--ink3); }
+    }
+
+    @media (max-width: 640px) {
+      .preview-bar__inner { padding: 8px 12px; gap: 8px; }
+      .preview-tabs { order: 3; width: 100%; overflow-x: auto; margin: 0; }
+      .preview-actions { margin-inline-start: auto; }
+      .preview-brand .preview-tag { display: none; }
+      .preview { padding: 14px 10px 50px; gap: 22px; }
+      .screen { border-radius: 14px; }
+      .page-title { font-size: 23px; }
+      .kpi-grid { grid-template-columns: 1fr; }
+      .quick-grid { grid-template-columns: 1fr; }
+      .doc-grid { grid-template-columns: 1fr; }
+      .hero-actions { width: 100%; margin: 10px 0 0; }
+      .desktop-only { display: none !important; }
+      .mobile-only { display: block; }
+      .table-wrap { display: none; }
+      .mobile-cards { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 14px; }
+      .m-card { display: flex; align-items: center; gap: 9px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+      .m-card:last-child { border-bottom: 0; }
+      .m-card .meta { min-width: 0; flex: 1; }
+      .m-card .name { font-size: 12px; font-weight: 600; }
+      .m-card .sub { font-size: 10px; color: var(--ink3); }
+      .toolbar-search { width: 100%; }
+      .mobile-search { display: flex; }
+      .topbar .status, .topbar .user-name { display: none; }
+      .login-form-side { padding: 22px 16px; }
+      .login-screen { min-height: auto; }
+      .customer-hero { padding: 14px; }
+      .customer-name { font-size: 22px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15 20a5 5 0 0 1 6-4"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="7" ry="3"/><path d="M5 5v6c0 1.7 3.1 3 7 3s7-1.3 7-3V5"/><path d="M5 11v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M6 19h12"/><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.5A4 4 0 0 1 18 18H7z"/><path d="M12 13v5M9.5 15.5L12 18l2.5-2.5"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M4 12h16"/></symbol>
+    <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="M6 9h12M6 15h12M12 3v18"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v5l3 2"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a2 2 0 0 1 0-4h1.5A3.5 3.5 0 0 0 17 7a4 4 0 0 0-5-4z"/><circle cx="7.5" cy="11" r=".8"/><circle cx="9.5" cy="7.5" r=".8"/><circle cx="14" cy="6.5" r=".8"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"/><path d="M10 21h4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 0 1 11.2 3 8.5 8.5 0 1 0 21 12.8z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l4 4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-merge" viewBox="0 0 24 24"><path d="M6 3v6a4 4 0 0 0 4 4h8"/><path d="M15 10l3 3-3 3"/><path d="M6 21v-6a4 4 0 0 1 4-4"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 9v5M12 18h.01"/></symbol>
+    <symbol id="i-drive" viewBox="0 0 24 24"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5H4z"/><path d="M4 11h16v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M7 15h.01M11 15h.01"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-11a7 7 0 1 0-14 0c0 4.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><path d="M4 21V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v16"/><path d="M8 8h2M14 8h2M8 12h2M14 12h2M8 16h2M14 16h2"/><path d="M2 21h20"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-userplus" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M18 8v6M15 11h6"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14 5l2-2"/><path d="M20 21v-5h-5"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></symbol>
+    <symbol id="i-checkcircle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-5"/></symbol>
+  </svg>
+
+  <div class="preview-bar">
+    <div class="preview-bar__inner">
+      <div class="preview-brand">
+        <span class="mark"><svg class="ico"><use href="#i-grid"/></svg></span>
+        Cloud design concept
+        <span class="preview-tag">بيانات وهمية</span>
+      </div>
+      <nav class="preview-tabs" aria-label="الشاشات">
+        <a href="#home">الرئيسية</a>
+        <a href="#customer">سجل العميل</a>
+        <a href="#login">الدخول</a>
+      </nav>
+      <div class="preview-actions">
+        <button class="theme-btn" id="themeToggle" type="button">
+          <svg class="ico"><use href="#i-moon"/></svg>
+          <span id="themeLabel">الوضع الداكن</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <main class="preview">
+    <!-- ============ HOME ============ -->
+    <div class="screen-label">01 · الرئيسية <span>what the cloud would build — demo data</span></div>
+    <section class="screen" id="home">
+      <div class="app">
+        <aside class="sidebar">
+          <div class="sidebar-brand">
+            <span class="logo-tile"><img src="/api/branding/logo.png" alt="" /></span>
+            <div>
+              <div class="brand-name">سجل العملاء</div>
+              <div class="brand-sub">شبكة المكتب</div>
+            </div>
+          </div>
+          <nav class="nav" aria-label="التنقل">
+            <div>
+              <div class="nav-label">العمل</div>
+              <a class="nav-item is-active" href="#home"><svg class="ico"><use href="#i-grid"/></svg>الرئيسية</a>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-users"/></svg>العملاء</a>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-sheet"/></svg>إكسل</a>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-refresh"/></svg>الحالة</a>
+            </div>
+            <div>
+              <div class="nav-label">الإدارة</div>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-history"/></svg>النشاط</a>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-checkcircle"/></svg>جودة البيانات</a>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-database"/></svg>النسخ الاحتياطي</a>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-users"/></svg>المستخدمون</a>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-settings"/></svg>الإعدادات</a>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-palette"/></svg>المظهر</a>
+            </div>
+          </nav>
+          <div class="sidebar-user">
+            <span class="avatar avatar--sm">أ ع</span>
+            <div class="meta">
+              <div class="name">أحمد علي</div>
+              <div class="role">مدير النظام</div>
+            </div>
+            <button class="logout" aria-label="تسجيل الخروج" type="button"><svg class="ico"><use href="#i-logout"/></svg></button>
+          </div>
+        </aside>
+
+        <div class="main">
+          <header class="topbar">
+            <div class="mobile-logo">
+              <span class="logo-tile"><img src="/api/branding/logo.png" alt="" /></span>
+              <span class="brand-name">سجل العملاء</span>
+            </div>
+            <div class="search"><svg class="ico"><use href="#i-search"/></svg><span>ابحث عن عميل أو مستند…</span><kbd>⌘K</kbd></div>
+            <div class="topbar-actions">
+              <span class="status"><span class="dot"></span>متصل</span>
+              <button class="icon-btn" aria-label="الوضع الداكن"><svg class="ico"><use href="#i-moon"/></svg></button>
+              <button class="icon-btn" aria-label="الإشعارات"><svg class="ico"><use href="#i-bell"/></svg><span class="notif"></span></button>
+              <span class="user-name">أحمد علي</span>
+              <span class="avatar avatar--sm">أ ع</span>
+            </div>
+          </header>
+
+          <div class="content">
+            <div class="page-head">
+              <div>
+                <div class="overline">لوحة التحكم</div>
+                <h1 class="page-title">نظرة عامة</h1>
+                <p class="page-desc">ملخص سجل العملاء والمستندات وآخر النشاط.</p>
+              </div>
+              <div class="page-actions">
+                <button class="btn btn--secondary btn--sm"><svg class="ico"><use href="#i-users"/></svg>العملاء</button>
+                <button class="btn btn--primary btn--sm"><svg class="ico"><use href="#i-plus"/></svg>عميل جديد</button>
+              </div>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi">
+                <div class="kpi__top">
+                  <div>
+                    <div class="kpi__label">العملاء</div>
+                    <div class="kpi__value">8,432</div>
+                    <div class="kpi__sub">إجمالي السجلات</div>
+                  </div>
+                  <span class="kpi__icon"><svg class="ico"><use href="#i-users"/></svg></span>
+                </div>
+                <svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none"><polyline points="0,19 14,17 28,18 42,13 56,14 70,9 84,10 100,5" fill="none" stroke="var(--green)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <div class="kpi">
+                <div class="kpi__top">
+                  <div>
+                    <div class="kpi__label">المستندات</div>
+                    <div class="kpi__value">12,908</div>
+                    <div class="kpi__sub">ملف محفوظ</div>
+                  </div>
+                  <span class="kpi__icon"><svg class="ico"><use href="#i-file"/></svg></span>
+                </div>
+                <svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none"><polyline points="0,18 14,15 28,16 42,12 56,13 70,8 84,9 100,4" fill="none" stroke="var(--green)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <div class="kpi">
+                <div class="kpi__top">
+                  <div>
+                    <div class="kpi__label">التخزين المستخدم</div>
+                    <div class="kpi__value">4.8 <small style="font-size:13px;font-weight:500">ج.ب</small></div>
+                    <div class="kpi__sub">من مساحة المكتب</div>
+                  </div>
+                  <span class="kpi__icon"><svg class="ico"><use href="#i-drive"/></svg></span>
+                </div>
+                <div class="progress" style="margin-top:12px"><div class="progress__bar" style="width:24%"></div></div>
+              </div>
+              <div class="kpi">
+                <div class="kpi__top">
+                  <div>
+                    <div class="kpi__label">عمليات الرفع</div>
+                    <div class="kpi__value">126</div>
+                    <div class="kpi__sub">آخر 7 أيام</div>
+                  </div>
+                  <span class="kpi__icon"><svg class="ico"><use href="#i-cloud"/></svg></span>
+                </div>
+                <svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none"><polyline points="0,20 14,18 28,19 42,14 56,16 70,11 84,12 100,6" fill="none" stroke="var(--green)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+            </div>
+
+            <div class="quick-grid">
+              <a class="quick quick--navy" href="#home"><span class="quick__icon"><svg class="ico"><use href="#i-userplus"/></svg></span><span class="quick__text"><span class="quick__title">عميل جديد</span><span class="quick__hint">إضافة سجل خلال دقيقة</span></span></a>
+              <a class="quick quick--green" href="#customer"><span class="quick__icon"><svg class="ico"><use href="#i-scan"/></svg></span><span class="quick__text"><span class="quick__title">مسح مستند</span><span class="quick__hint">تصوير وإرسال كـ PDF</span></span></a>
+              <a class="quick quick--green" href="#customer"><span class="quick__icon"><svg class="ico"><use href="#i-upload"/></svg></span><span class="quick__text"><span class="quick__title">رفع ملفات</span><span class="quick__hint">PDF أو صور أو Office</span></span></a>
+              <a class="quick quick--brass" href="#home"><span class="quick__icon"><svg class="ico"><use href="#i-sheet"/></svg></span><span class="quick__text"><span class="quick__title">استيراد Excel</span><span class="quick__hint">تحديث جماعي للسجلات</span></span></a>
+            </div>
+
+            <div class="grid-main">
+              <div class="card">
+                <div class="card__head">
+                  <div><div class="card__title">أحدث العملاء</div><div class="card__sub">آخر السجلات التي تم تحديثها</div></div>
+                  <button class="btn btn--ghost btn--sm">عرض الكل <svg class="ico"><use href="#i-chevron"/></svg></button>
+                </div>
+                <div class="table-wrap">
+                  <table class="table">
+                    <thead><tr><th>السكن</th><th>الاسم</th><th>المستندات</th><th>آخر تحديث</th></tr></thead>
+                    <tbody>
+                      <tr><td><span class="house">43-6</span></td><td><span class="name-cell"><span class="avatar avatar--sm">أ ع</span>أحمد علي</span></td><td><span class="pill pill--neutral">3 مستندات</span></td><td>اليوم</td></tr>
+                      <tr><td><span class="house">44-2</span></td><td><span class="name-cell"><span class="avatar avatar--sm avatar--green">ف ز</span>فاطمة الزهراء</span></td><td><span class="pill pill--neutral">5 مستندات</span></td><td>أمس</td></tr>
+                      <tr><td><span class="house">41-1</span></td><td><span class="name-cell"><span class="avatar avatar--sm avatar--steel">م ح</span>محمد حسن</span></td><td><span class="pill pill--neutral">2 مستندان</span></td><td>24 نوفمبر</td></tr>
+                      <tr><td><span class="house">45-6</span></td><td><span class="name-cell"><span class="avatar avatar--sm avatar--brass">ن ع</span>نور عائشة</span></td><td><span class="pill pill--neutral">7 مستندات</span></td><td>22 نوفمبر</td></tr>
+                      <tr><td><span class="house">42-3</span></td><td><span class="name-cell"><span class="avatar avatar--sm">خ إ</span>خالد إبراهيم</span></td><td><span class="pill pill--neutral">مستند واحد</span></td><td>21 نوفمبر</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="mobile-cards">
+                  <div class="m-card"><span class="avatar avatar--sm">أ ع</span><div class="meta"><div class="name">أحمد علي</div><div class="sub">43-6 · البلوك 4 · 3 مستندات</div></div><span class="house">43-6</span></div>
+                  <div class="m-card"><span class="avatar avatar--sm avatar--green">ف ز</span><div class="meta"><div class="name">فاطمة الزهراء</div><div class="sub">44-2 · البلوك 4 · 5 مستندات</div></div><span class="house">44-2</span></div>
+                  <div class="m-card"><span class="avatar avatar--sm avatar--steel">م ح</span><div class="meta"><div class="name">محمد حسن</div><div class="sub">41-1 · البلوك 3 · 2 مستندان</div></div><span class="house">41-1</span></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card__head"><div><div class="card__title">النشاط</div><div class="card__sub">آخر الأحداث</div></div><button class="btn btn--ghost btn--sm"><svg class="ico"><use href="#i-history"/></svg>السجل</button></div>
+                <div class="timeline">
+                  <div class="t-item"><span class="t-icon t-icon--green"><svg class="ico"><use href="#i-cloud"/></svg></span><div><div class="t-title">رفع مستند «عقد الإيجار 2026»</div><div class="t-meta">أحمد علي · قبل 5 دقائق</div></div></div>
+                  <div class="t-item"><span class="t-icon"><svg class="ico"><use href="#i-userplus"/></svg></span><div><div class="t-title">عميل جديد «نور عائشة»</div><div class="t-meta">سارة · قبل 22 دقيقة</div></div></div>
+                  <div class="t-item"><span class="t-icon"><svg class="ico"><use href="#i-sheet"/></svg></span><div><div class="t-title">استيراد Excel — 128 صفاً</div><div class="t-meta">النظام · قبل ساعة</div></div></div>
+                  <div class="t-item"><span class="t-icon t-icon--green"><svg class="ico"><use href="#i-merge"/></svg></span><div><div class="t-title">دمج مستندين للسكن 43-6</div><div class="t-meta">أحمد علي · أمس</div></div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-main">
+              <div class="card">
+                <div class="card__head"><div><div class="card__title">تنبيهات التشغيل</div><div class="card__sub">حالة النسخ والجودة والتخزين</div></div></div>
+                <div>
+                  <div class="alert-row"><span class="status-label"><span class="status-dot status-dot--green"></span>آخر نسخة احتياطية</span><span>ناجحة · 02:00</span></div>
+                  <div class="alert-row"><span class="status-label"><span class="status-dot status-dot--amber"></span>جودة البيانات</span><span>4 ملاحظات مفتوحة</span></div>
+                  <div class="alert-row"><span class="status-label"><span class="status-dot status-dot--green"></span>التخزين</span><span style="display:flex;align-items:center;gap:8px;width:160px"><span class="progress"><span class="progress__bar" style="width:24%"></span></span>24%</span></div>
+                  <div class="alert-row"><span class="status-label"><span class="status-dot status-dot--navy"></span>المستندات</span><span>12,908 ملفاً</span></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card__head"><div><div class="card__title">آخر استيراد</div><div class="card__sub">سجل_العملاء_نوفمبر.xlsx</div></div><span class="pill pill--green">مكتمل</span></div>
+                <div class="card__body">
+                  <div style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--ink2)"><svg class="ico" style="width:14px;height:14px;color:var(--action)"><use href="#i-sheet"/></svg>128 صفاً · 126 محدّث · 2 ملاحظات</div>
+                  <button class="btn btn--secondary btn--sm" style="width:100%;margin-top:12px"><svg class="ico"><use href="#i-sheet"/></svg>فتح تقرير الاستيراد</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <nav class="bottom-nav" aria-label="التنقل السفلي">
+            <a class="bn-item is-active" href="#home"><svg class="ico"><use href="#i-grid"/></svg>الرئيسية</a>
+            <a class="bn-item" href="#home"><svg class="ico"><use href="#i-users"/></svg>العملاء</a>
+            <span class="bn-fab"><span class="fab"><svg class="ico"><use href="#i-scan"/></svg></span><span>مسح</span></span>
+            <a class="bn-item" href="#home"><svg class="ico"><use href="#i-sheet"/></svg>إكسل</a>
+            <a class="bn-item" href="#home"><svg class="ico"><use href="#i-list"/></svg>المزيد</a>
+          </nav>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CUSTOMER ============ -->
+    <div class="screen-label">02 · سجل العميل <span>hero + tabs + gallery + upload</span></div>
+    <section class="screen" id="customer">
+      <div class="app">
+        <aside class="sidebar">
+          <div class="sidebar-brand">
+            <span class="logo-tile"><img src="/api/branding/logo.png" alt="" /></span>
+            <div><div class="brand-name">سجل العملاء</div><div class="brand-sub">شبكة المكتب</div></div>
+          </div>
+          <nav class="nav" aria-label="التنقل">
+            <div>
+              <div class="nav-label">العمل</div>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-grid"/></svg>الرئيسية</a>
+              <a class="nav-item is-active" href="#customer"><svg class="ico"><use href="#i-users"/></svg>العملاء</a>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-sheet"/></svg>إكسل</a>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-refresh"/></svg>الحالة</a>
+            </div>
+            <div>
+              <div class="nav-label">الإدارة</div>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-history"/></svg>النشاط</a>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-checkcircle"/></svg>جودة البيانات</a>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-database"/></svg>النسخ الاحتياطي</a>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-users"/></svg>المستخدمون</a>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-settings"/></svg>الإعدادات</a>
+              <a class="nav-item" href="#home"><svg class="ico"><use href="#i-palette"/></svg>المظهر</a>
+            </div>
+          </nav>
+          <div class="sidebar-user">
+            <span class="avatar avatar--sm">أ ع</span>
+            <div class="meta"><div class="name">أحمد علي</div><div class="role">مدير النظام</div></div>
+            <button class="logout" aria-label="تسجيل الخروج" type="button"><svg class="ico"><use href="#i-logout"/></svg></button>
+          </div>
+        </aside>
+
+        <div class="main">
+          <header class="topbar">
+            <div class="mobile-logo"><span class="logo-tile"><img src="/api/branding/logo.png" alt="" /></span><span class="brand-name">سجل العملاء</span></div>
+            <div class="search"><svg class="ico"><use href="#i-search"/></svg><span>ابحث عن عميل أو مستند…</span><kbd>⌘K</kbd></div>
+            <div class="topbar-actions">
+              <span class="status"><span class="dot"></span>متصل</span>
+              <button class="icon-btn" aria-label="الوضع الداكن"><svg class="ico"><use href="#i-moon"/></svg></button>
+              <button class="icon-btn" aria-label="الإشعارات"><svg class="ico"><use href="#i-bell"/></svg><span class="notif"></span></button>
+              <span class="user-name">أحمد علي</span>
+              <span class="avatar avatar--sm">أ ع</span>
+            </div>
+          </header>
+
+          <div class="content">
+            <div class="breadcrumb"><span>العملاء</span><svg class="ico" style="width:12px;height:12px"><use href="#i-chevron"/></svg><span class="house">43-6</span></div>
+
+            <div class="card">
+              <div class="customer-hero">
+                <span class="avatar avatar--lg">أ ع</span>
+                <div class="customer-main">
+                  <div class="customer-name-row">
+                    <h1 class="customer-name">أحمد علي</h1>
+                    <span class="pill pill--navy"><span class="house" style="font-size:10px">43-6</span></span>
+                    <span class="pill pill--green"><span class="status-dot status-dot--green" style="background:var(--green)"></span>نشط</span>
+                  </div>
+                  <div class="meta-row">
+                    <span class="meta-item"><svg class="ico"><use href="#i-building"/></svg>البلوك 4</span>
+                    <span class="meta-item"><svg class="ico"><use href="#i-pin"/></svg>السكن 43-6</span>
+                    <span class="meta-item"><svg class="ico"><use href="#i-clock"/></svg>آخر تحديث: اليوم 09:24</span>
+                  </div>
+                  <p class="customer-note">مستأجر منذ 2021 · العقد السنوي يحتاج تجديداً في يناير · جميع المستندات مكتملة.</p>
+                </div>
+                <div class="hero-actions">
+                  <button class="btn btn--ghost btn--sm"><svg class="ico"><use href="#i-pencil"/></svg>تعديل</button>
+                  <button class="btn btn--secondary btn--sm"><svg class="ico"><use href="#i-merge"/></svg>دمج عميل</button>
+                  <button class="btn btn--secondary btn--sm"><svg class="ico"><use href="#i-scan"/></svg>مسح</button>
+                  <button class="btn btn--ghost btn--sm" style="color:var(--danger)"><svg class="ico"><use href="#i-trash"/></svg>حذف</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="detail-grid">
+              <div>
+                <div class="toolbar">
+                  <div class="tabs">
+                    <span class="tab">نظرة عامة</span>
+                    <span class="tab is-active">المستندات</span>
+                    <span class="tab">النشاط</span>
+                  </div>
+                  <div class="toolbar-right desktop-only">
+                    <span class="toolbar-search"><svg class="ico"><use href="#i-search"/></svg>ابحث في المستندات…</span>
+                    <span class="view-toggle"><span class="is-active"><svg class="ico"><use href="#i-grid"/></svg></span><span><svg class="ico"><use href="#i-list"/></svg></span></span>
+                  </div>
+                </div>
+
+                <div class="card">
+                  <div class="card__head">
+                    <div><div class="card__title">المستندات</div><div class="card__sub">معاينة، تنزيل، دمج، ورفع مع تقدّم لكل ملف.</div></div>
+                    <button class="btn btn--secondary btn--sm"><svg class="ico"><use href="#i-merge"/></svg>دمج مستندات</button>
+                  </div>
+                  <div class="card__body">
+                    <div class="toolbar" style="margin-bottom:10px">
+                      <div class="chips"><span class="chip is-active">الكل</span><span class="chip">PDF</span><span class="chip">صور</span><span class="chip">ممسوح</span></div>
+                      <span class="toolbar-search mobile-search"><svg class="ico"><use href="#i-search"/></svg>ابحث…</span>
+                    </div>
+
+                    <div class="doc-grid">
+                      <div class="doc">
+                        <div class="doc__thumb"><svg class="ico"><use href="#i-file"/></svg><span class="doc__tag">PDF</span></div>
+                        <div class="doc__body"><div class="doc__name">عقد الإيجار 2026</div><div class="doc__meta">2.4 م.ب · سارة · 24 نوفمبر</div></div>
+                        <div class="doc__actions"><span class="doc__action"><svg class="ico"><use href="#i-eye"/></svg>فتح</span><span class="doc__action"><svg class="ico"><use href="#i-copy"/></svg>نسخ الرابط</span></div>
+                      </div>
+                      <div class="doc">
+                        <div class="doc__thumb"><svg class="ico"><use href="#i-file"/></svg><span class="doc__tag">PDF</span></div>
+                        <div class="doc__body"><div class="doc__name">كشف الراتب — نوفمبر</div><div class="doc__meta">1.1 م.ب · أحمد · 22 نوفمبر</div></div>
+                        <div class="doc__actions"><span class="doc__action"><svg class="ico"><use href="#i-eye"/></svg>فتح</span><span class="doc__action"><svg class="ico"><use href="#i-copy"/></svg>نسخ الرابط</span></div>
+                      </div>
+                      <div class="doc">
+                        <div class="doc__thumb"><svg class="ico"><use href="#i-scan"/></svg><span class="doc__tag">PDF</span></div>
+                        <div class="doc__body"><div class="doc__name">مسح ضوئي — 3 صفحات</div><div class="doc__meta">3.8 م.ب · مسح · 18 نوفمبر</div></div>
+                        <div class="doc__actions"><span class="doc__action"><svg class="ico"><use href="#i-eye"/></svg>فتح</span><span class="doc__action"><svg class="ico"><use href="#i-copy"/></svg>نسخ الرابط</span></div>
+                      </div>
+                      <div class="doc">
+                        <div class="doc__thumb doc__thumb--image"><svg class="ico"><use href="#i-image"/></svg><span class="doc__tag">PNG</span></div>
+                        <div class="doc__body"><div class="doc__name">إثبات السكن</div><div class="doc__meta">620 ك.ب · سارة · 15 نوفمبر</div></div>
+                        <div class="doc__actions"><span class="doc__action"><svg class="ico"><use href="#i-eye"/></svg>فتح</span><span class="doc__action"><svg class="ico"><use href="#i-copy"/></svg>نسخ الرابط</span></div>
+                      </div>
+                      <div class="doc">
+                        <div class="doc__thumb doc__thumb--docx"><svg class="ico"><use href="#i-sheet"/></svg><span class="doc__tag">DOCX</span></div>
+                        <div class="doc__body"><div class="doc__name">طلب تجديد</div><div class="doc__meta">180 ك.ب · أحمد · 12 نوفمبر</div></div>
+                        <div class="doc__actions"><span class="doc__action"><svg class="ico"><use href="#i-eye"/></svg>فتح</span><span class="doc__action"><svg class="ico"><use href="#i-copy"/></svg>نسخ الرابط</span></div>
+                      </div>
+                      <div class="doc doc--uploading">
+                        <div class="doc__thumb"><svg class="ico"><use href="#i-upload"/></svg><span class="doc__tag">PDF</span></div>
+                        <div class="doc__body"><div class="doc__name">طلب تجديد.pdf</div><div class="doc__meta">جارٍ الرفع · 62%</div><div class="progress"><div class="progress__bar" style="width:62%"></div></div></div>
+                        <div class="doc__actions"><span class="doc__action" style="color:var(--ink3)"><svg class="ico"><use href="#i-x"/></svg>إلغاء</span></div>
+                      </div>
+                    </div>
+
+                    <div class="dropzone">
+                      <span class="dropzone__icon"><svg class="ico" style="width:20px;height:20px"><use href="#i-cloud"/></svg></span>
+                      <h4>اسحب الملفات هنا أو اختر ملفاً</h4>
+                      <p>PDF، JPG، PNG، WebP، TIF، DOCX، XLSX · حتى 30 م.ب لكل ملف</p>
+                      <button class="btn btn--secondary btn--sm"><svg class="ico"><use href="#i-folder"/></svg>اختيار ملفات</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="aside">
+                <div class="card">
+                  <div class="card__head"><div class="card__title">بيانات السجل</div></div>
+                  <div style="padding-top:8px">
+                    <div class="info-row"><span>السكن</span><span><span class="house">43-6</span></span></div>
+                    <div class="info-row"><span>القيمة المدخلة</span><span>43 -- 6</span></div>
+                    <div class="info-row"><span>البلوك</span><span>4</span></div>
+                    <div class="info-row"><span>رقم الهاتف</span><span dir="ltr">012-3456789</span></div>
+                    <div class="info-row"><span>نوع الوحدة</span><span>سكني</span></div>
+                    <div class="info-row"><span>آخر تحديث</span><span>اليوم 09:24</span></div>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card__head"><div class="card__title">النشاط</div></div>
+                  <div class="timeline">
+                    <div class="t-item"><span class="t-icon t-icon--green"><svg class="ico"><use href="#i-cloud"/></svg></span><div><div class="t-title">رفع عقد الإيجار 2026</div><div class="t-meta">أحمد علي · 5 دقائق</div></div></div>
+                    <div class="t-item"><span class="t-icon"><svg class="ico"><use href="#i-pencil"/></svg></span><div><div class="t-title">تعديل بيانات الاتصال</div><div class="t-meta">سارة · أمس</div></div></div>
+                    <div class="t-item"><span class="t-icon"><svg class="ico"><use href="#i-merge"/></svg></span><div><div class="t-title">دمج مستندين في PDF</div><div class="t-meta">أحمد علي · 3 أيام</div></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <nav class="bottom-nav" aria-label="التنقل السفلي">
+            <a class="bn-item" href="#home"><svg class="ico"><use href="#i-grid"/></svg>الرئيسية</a>
+            <a class="bn-item is-active" href="#customer"><svg class="ico"><use href="#i-users"/></svg>العملاء</a>
+            <span class="bn-fab"><span class="fab"><svg class="ico"><use href="#i-scan"/></svg></span><span>مسح</span></span>
+            <a class="bn-item" href="#home"><svg class="ico"><use href="#i-sheet"/></svg>إكسل</a>
+            <a class="bn-item" href="#home"><svg class="ico"><use href="#i-list"/></svg>المزيد</a>
+          </nav>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ LOGIN ============ -->
+    <div class="screen-label">03 · تسجيل الدخول <span>split brand + form</span></div>
+    <section class="screen" id="login">
+      <div class="login-screen">
+        <div class="login-form-side">
+          <div class="login-box">
+            <div class="mobile-logo"><span class="logo-tile" style="width:40px;height:40px"><img src="/api/branding/logo.png" alt="" /></span><span class="brand-name">سجل العملاء</span></div>
+            <span class="login-badge"><svg class="ico" style="width:12px;height:12px"><use href="#i-lock"/></svg>دخول آمن</span>
+            <h1 class="login-title">تسجيل الدخول</h1>
+            <p class="login-sub">سجل العملاء — شبكة المكتب</p>
+
+            <form onsubmit="return false">
+              <div class="field"><label for="u">اسم المستخدم</label><input class="input" id="u" value="ahmad.ali" autocomplete="username" /></div>
+              <div class="field"><label for="p">كلمة المرور</label><input class="input" id="p" type="password" value="records-office-2026" autocomplete="current-password" /><small>حساسية الأحرف مفعّلة</small></div>
+              <div class="form-row"><label class="check"><input type="checkbox" checked />تذكرني على هذا الجهاز</label><a class="link" href="#login">نسيت كلمة المرور؟</a></div>
+              <button class="btn btn--primary login-submit" type="submit"><svg class="ico"><use href="#i-lock"/></svg>تسجيل الدخول</button>
+            </form>
+
+            <div class="login-foot"><svg class="ico"><use href="#i-shield"/></svg>متاح فقط داخل شبكة المكتب أو عبر الرابط الآمن.</div>
+          </div>
+        </div>
+
+        <div class="login-brand-side">
+          <div class="brand-top">
+            <span class="logo-tile"><img src="/api/branding/logo.png" alt="" /></span>
+            <div><div class="name">سجل العملاء</div><div class="sub">إدارة السجلات والمستندات</div></div>
+          </div>
+          <div>
+            <h2 class="brand-headline">سجل رسمي. وصول آمن. قرار أسرع.</h2>
+            <p class="brand-copy">كل عميل ومستنداته في مكان واحد، مع صلاحيات دقيقة لكل موظف.</p>
+            <ul class="trust-list">
+              <li><svg class="ico"><use href="#i-checkcircle"/></svg>بيانات محفوظة على شبكة المكتب</li>
+              <li><svg class="ico"><use href="#i-checkcircle"/></svg>مستندات مؤرشفة وقابلة للبحث</li>
+              <li><svg class="ico"><use href="#i-checkcircle"/></svg>سجل نشاط لكل إجراء</li>
+            </ul>
+          </div>
+          <div class="brand-foot"><span>نسخة المكتب · 2026</span><span><svg class="ico"><use href="#i-shield"/></svg>اتصال مشفّر</span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var root = document.documentElement
+      var btn = document.getElementById('themeToggle')
+      var label = document.getElementById('themeLabel')
+      var stored = localStorage.getItem('cloud-design-theme')
+      var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+      root.dataset.theme = stored === 'light' || stored === 'dark' ? stored : prefersDark ? 'dark' : 'light'
+
+      function update() {
+        var dark = root.dataset.theme === 'dark'
+        label.textContent = dark ? 'الوضع الفاتح' : 'الوضع الداكن'
+        btn.querySelector('use').setAttribute('href', dark ? '#i-sun' : '#i-moon')
+      }
+      update()
+      btn.addEventListener('click', function () {
+        var next = root.dataset.theme === 'dark' ? 'light' : 'dark'
+        root.dataset.theme = next
+        localStorage.setItem('cloud-design-theme', next)
+        update()
+      })
+    })()
+  </script>
+</body>
+</html>

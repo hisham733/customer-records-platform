@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "backup-status.schema.json",
+  "title": "Backup Status",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "checked_at",
+    "set_name",
+    "status",
+    "database_dump_ok",
+    "attachments_ok",
+    "legacy_import_ok",
+    "manifest_ok"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "checked_at": { "type": "string", "format": "date-time" },
+    "set_name": { "type": "string" },
+    "status": { "enum": ["ok", "failed", "missing"] },
+    "database_dump_ok": { "type": "boolean" },
+    "attachments_ok": { "type": "boolean" },
+    "legacy_import_ok": { "type": "boolean" },
+    "manifest_ok": { "type": "boolean" },
+    "error": { "type": ["string", "null"], "maxLength": 500 },
+    "next_backup_at": { "type": ["string", "null"], "format": "date-time" }
+  }
+}
