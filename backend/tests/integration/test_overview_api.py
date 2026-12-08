@@ -54,7 +54,13 @@ def test_admin_overview_values(client, admin, attachment_root):
     }
     assert body["recent_customers"][0]["attachment_count"] == 1
     assert body["activity"] is not None
-    assert body["data_quality"]["total_customers"] == 2
+    data_quality = body["data_quality"]
+    assert data_quality["total_customers"] == 2
+    assert data_quality["duplicate_groups"] == 0
+    assert data_quality["duplicate_customers"] == 0
+    assert data_quality["missing_block_customers"] == 0
+    assert data_quality["invalid_house_customers"] == 0
+    assert data_quality["unknown_name_customers"] == 0
     assert body["backup"] is not None
     assert body["last_import"] is None
 
