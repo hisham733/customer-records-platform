@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from sqlalchemy import select
+
+from app.models.attachment import Attachment
 from app.services.data_quality import duplicate_groups, missing_block, summary
 from tests.conftest import requires_db
 from tests.helpers.data_quality_data import add_customer
@@ -35,6 +38,7 @@ def test_summary_and_deterministic_pagination(db, admin):
     assert totals.duplicate_groups == 4
     assert totals.duplicate_customers == 8
     assert totals.missing_block_customers == 0
+    assert totals.unknown_name_customers == 0
 
     page_one = duplicate_groups(db, page=1, page_size=2)
     page_two = duplicate_groups(db, page=2, page_size=2)
@@ -45,3 +49,41 @@ def test_summary_and_deterministic_pagination(db, admin):
     assert {item.group_key for item in page_one.items}.isdisjoint(
         {item.group_key for item in page_two.items}
     )
+
+
+def test_unknown_names_are_not_duplicate_candidates(db, admin):
+    add_customer(db, admin, house="70", name="غير معروف", block="2")
+    add_customer(db, admin, house="71", name="غير معروف", block="2")
+    add_customer(db, admin, house="72", name="أحمد", block="2", documents=1)
+    add_customer(db, admin, house="73", name="احمد", block="2")
+
+    totals = summary(db)
+    assert totals.total_customers == 4
+    assert totals.unknown_name_customers == 2
+    assert totals.duplicate_groups == 1
+    assert totals.duplicate_customers == 2
+
+    result = duplicate_groups(db)
+    assert result.total == 1
+    assert result.items[0].name != "غير معروف"
+    assert all(member.full_name != "غير معروف" for member in result.items[0].members)
+
+
+def test_attachment_counts_follow_uploads_and_deletes(db, admin):
+    first = add_customer(db, admin, house="80", name="أحمد", block="3", documents=2)
+    add_customer(db, admin, house="81", name="احمد", block="3", documents=1)
+
+    result = duplicate_groups(db)
+    counts = sorted(member.attachment_count for member in result.items[0].members)
+    assert counts == [1, 2]
+
+    attachment = db.execute(
+        select(Attachment).where(Attachment.customer_id == first.id)
+    ).scalars().first()
+    assert attachment is not None
+    db.delete(attachment)
+    db.commit()
+
+    result = duplicate_groups(db)
+    counts = sorted(member.attachment_count for member in result.items[0].members)
+    assert counts == [1, 1]

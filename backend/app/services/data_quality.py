@@ -22,8 +22,7 @@ from ..schemas.data_quality import (
     MissingBlockRecord,
 )
 from ..schemas.errors import ValidationFailure
-from .arabic import normalize_arabic
-from .blocks import block_sort_key
+from .names import UNKNOWN_CUSTOMER_NAME
 
 DEFAULT_GROUP_PAGE_SIZE = 25
 MAX_GROUP_PAGE_SIZE = 100
@@ -49,27 +48,49 @@ class _CustomerQuality:
 
 def _snapshot(db: Session) -> list[_CustomerQuality]:
     statement = (
-        select(Customer, func.count(Attachment.id).label("attachment_count"))
+        select(
+            Customer.id,
+            Customer.canonical_house_number,
+            Customer.raw_house_number,
+            Customer.full_name,
+            Customer.block,
+            Customer.updated_at,
+            Customer.house_number_sort_key,
+            Customer.block_sort_key,
+            Customer.name_search,
+            Customer.block_search,
+            func.count(Attachment.id).label("attachment_count"),
+        )
         .outerjoin(Attachment, Attachment.customer_id == Customer.id)
         .group_by(Customer.id)
     )
-    rows = db.execute(statement).all()
     result: list[_CustomerQuality] = []
-    for customer, attachment_count in rows:
-        raw_block = (customer.block or "").strip()
+    for (
+        customer_id,
+        canonical_house_number,
+        raw_house_number,
+        full_name,
+        block,
+        updated_at,
+        house_sort_key,
+        block_sort_key_value,
+        name_search,
+        block_search,
+        attachment_count,
+    ) in db.execute(statement).all():
         result.append(
             _CustomerQuality(
-                customer_id=str(customer.id),
-                canonical_house_number=customer.canonical_house_number,
-                raw_house_number=customer.raw_house_number,
-                full_name=customer.full_name,
-                block=customer.block,
+                customer_id=str(customer_id),
+                canonical_house_number=canonical_house_number,
+                raw_house_number=raw_house_number,
+                full_name=full_name,
+                block=block,
                 attachment_count=int(attachment_count or 0),
-                updated_at=customer.updated_at,
-                house_sort_key=customer.house_number_sort_key,
-                block_sort_key=block_sort_key(customer.block or ""),
-                name_key=normalize_arabic(customer.full_name),
-                block_key=normalize_arabic(raw_block) if raw_block else "",
+                updated_at=updated_at,
+                house_sort_key=house_sort_key,
+                block_sort_key=block_sort_key_value,
+                name_key=name_search,
+                block_key=block_search if (block or "").strip() else "",
             )
         )
     return result
@@ -142,6 +163,8 @@ def summary(db: Session) -> DataQualitySummary:
         if not row.block_key:
             missing += 1
             continue
+        if row.full_name.strip() == UNKNOWN_CUSTOMER_NAME:
+            continue
         groups.setdefault((row.name_key, row.block_key), []).append(row)
     for members in groups.values():
         if len(members) >= 2:
@@ -155,6 +178,9 @@ def summary(db: Session) -> DataQualitySummary:
         invalid_house_customers=sum(
             1 for row in rows if _is_invalid_house(row.canonical_house_number)
         ),
+        unknown_name_customers=sum(
+            1 for row in rows if row.full_name.strip() == UNKNOWN_CUSTOMER_NAME
+        ),
     )
 
 
@@ -166,6 +192,8 @@ def duplicate_groups(
     groups: dict[tuple[str, str], list[_CustomerQuality]] = {}
     for row in rows:
         if not row.block_key:
+            continue
+        if row.full_name.strip() == UNKNOWN_CUSTOMER_NAME:
             continue
         groups.setdefault((row.name_key, row.block_key), []).append(row)
 

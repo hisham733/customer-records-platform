@@ -12,6 +12,7 @@ class DataQualitySummary(BaseModel):
     duplicate_customers: int
     missing_block_customers: int
     invalid_house_customers: int
+    unknown_name_customers: int
 
 
 class DuplicateMember(BaseModel):

@@ -26,6 +26,7 @@ def test_summary_duplicates_and_missing_are_read_only(client, db, admin):
     assert summary.json()["duplicate_groups"] == 1
     assert summary.json()["missing_block_customers"] == 0
     assert summary.json()["invalid_house_customers"] == 0
+    assert summary.json()["unknown_name_customers"] == 0
 
     duplicates = client.get("/api/data-quality/duplicates")
     assert duplicates.status_code == 200
@@ -43,6 +44,20 @@ def test_summary_duplicates_and_missing_are_read_only(client, db, admin):
 
     after_audit = db.execute(select(func.count(AuditEvent.id))).scalar_one()
     assert after_audit == before_audit
+
+
+def test_unknown_name_customers_are_counted(client, db, admin):
+    add_customer(db, admin, house="93", name="غير معروف", block="6")
+    add_customer(db, admin, house="94", name="Real Name", block="6")
+    add_customer(db, admin, house="95", name="غير معروف", block="6")
+
+    admin_login(client)
+    summary = client.get("/api/data-quality/summary")
+    assert summary.status_code == 200
+    assert summary.json()["unknown_name_customers"] == 2
+    assert summary.json()["duplicate_groups"] == 0
+    assert summary.json()["total_customers"] == 3
+    assert client.get("/api/data-quality/duplicates").json()["total"] == 0
 
 
 def test_data_quality_is_admin_only(client, db, admin):
