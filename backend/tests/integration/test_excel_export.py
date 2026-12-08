@@ -52,7 +52,7 @@ def test_export_contains_customers_and_documents(client, admin, attachment_root)
     rows = list(customers_sheet.iter_rows(values_only=True))
     assert rows[0] == (
         "البلوك",
-        "السكن",
+        "رقم المنزل",
         "المالك",
         "الهاتف",
         "الموقع",
@@ -73,7 +73,7 @@ def test_export_contains_customers_and_documents(client, admin, attachment_root)
     documents_sheet = workbook["المستندات"]
     doc_rows = list(documents_sheet.iter_rows(values_only=True))
     assert doc_rows[0] == (
-        "السكن",
+        "رقم المنزل",
         "التسمية",
         "اسم الملف",
         "الحجم (بايت)",
@@ -183,3 +183,67 @@ def test_export_of_eight_thousand_customers_is_fast(db, admin):
     assert filename.endswith(".xlsx")
     workbook = load_workbook(BytesIO(content), read_only=True)
     assert len(list(workbook["العملاء"].iter_rows(values_only=True))) == 8001
+
+
+def test_export_preserves_empty_values_order_and_hyperlink_style(client, admin, attachment_root):
+    admin_login(client)
+    with_docs = client.post(
+        "/api/customers",
+        json={
+            "raw_house_number": "70",
+            "block": "2",
+            "full_name": "With Docs",
+            "extra_fields": {"z": "last", "a": "first"},
+        },
+    ).json()
+    client.post(
+        "/api/customers",
+        json={
+            "raw_house_number": "69",
+            "block": "1",
+            "full_name": "No Docs",
+            "extra_fields": {"a": "only"},
+        },
+    )
+    upload = client.post(
+        f"/api/customers/{with_docs['id']}/attachments",
+        files=upload_files(("doc.pdf", PDF_BYTES, "application/pdf")),
+        data={"label": "Doc", "source_type": "upload"},
+    ).json()
+    attachment = upload["results"][0]["attachment"]
+
+    response = client.get("/api/excel/export")
+    workbook = load_workbook(BytesIO(response.content))
+
+    customers_sheet = workbook["العملاء"]
+    rows = list(customers_sheet.iter_rows(values_only=True))
+    assert rows[0] == (
+        "البلوك",
+        "رقم المنزل",
+        "المالك",
+        "الهاتف",
+        "الموقع",
+        "الملاحظات",
+        "عدد المستندات",
+        "a",
+        "z",
+    )
+    assert len(rows) == 3
+    assert rows[1][0:3] == ("1", "69", "No Docs")
+    assert rows[1][6] == 0
+    assert rows[1][7] == "only"
+    assert rows[1][8] in (None, "")
+    assert rows[2][0:3] == ("2", "70", "With Docs")
+    assert rows[2][6] == 1
+    assert rows[2][7:9] == ("first", "last")
+    assert rows[2][3:6] == (None, None, None) or rows[2][3:6] == ("", "", "")
+
+    documents_sheet = workbook["المستندات"]
+    document_rows = list(documents_sheet.iter_rows(values_only=True))
+    assert len(document_rows) == 2
+    assert document_rows[1][0] == "70"
+    assert document_rows[1][2] == "doc.pdf"
+    link_cell = documents_sheet.cell(row=2, column=7)
+    assert link_cell.hyperlink is not None
+    assert link_cell.hyperlink.target.endswith(f"/f/{attachment['public_token']}")
+    assert link_cell.style == "Hyperlink"
