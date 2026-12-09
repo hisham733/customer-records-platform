@@ -4,7 +4,8 @@ import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, tuple_
+from sqlalchemy.exc import IntegrityError
 
 from ..config import Settings, get_settings
 from ..database import get_session_factory
@@ -66,6 +67,66 @@ def _add_issue(
     job.issues_count += 1
 
 
+def _row_lookup_key(header_map, values) -> tuple[str, str] | None:
+    """Return the customer key for a row without adding issues or mutating state."""
+    raw_value = value_at(values, header_map.raw_index)
+    canonical_value = value_at(values, header_map.canonical_index)
+    house_input = raw_value or canonical_value
+    if not house_input:
+        return None
+
+    try:
+        canonical = validate_house_number(house_input)
+    except InvalidHouseNumber:
+        return None
+
+    block_value = (
+        value_at(values, header_map.block_index)
+        if header_map.block_index is not None
+        else ""
+    )
+    try:
+        cleaned_block = clean_block(block_value)
+    except InvalidBlock:
+        return None
+
+    return (block_key(cleaned_block), canonical)
+
+
+def _find_customer(db, canonical: str, cleaned_block: str) -> Customer | None:
+    return db.execute(
+        select(Customer).where(
+            Customer.canonical_house_number == canonical,
+            func.lower(func.btrim(Customer.block)) == block_key(cleaned_block),
+        )
+    ).scalar_one_or_none()
+
+
+def _load_customers_for_keys(db, keys: set[tuple[str, str]]) -> dict[tuple[str, str], Customer]:
+    if not keys:
+        return {}
+    customers = db.scalars(
+        select(Customer).where(
+            tuple_(
+                func.lower(func.btrim(Customer.block)),
+                Customer.canonical_house_number,
+            ).in_(sorted(keys))
+        )
+    ).all()
+    return {
+        (block_key(customer.block), customer.canonical_house_number): customer
+        for customer in customers
+    }
+
+
+def _is_unique_customer_conflict(exc: IntegrityError) -> bool:
+    original = getattr(exc, "orig", None)
+    diag = getattr(original, "diag", None)
+    if getattr(diag, "constraint_name", None) == "ux_customers_block_canonical":
+        return True
+    return getattr(original, "sqlstate", None) == "23505"
+
+
 def _apply_row(
     db,
     job: ImportJob,
@@ -78,6 +139,8 @@ def _apply_row(
     policy=None,
     first_import: bool = False,
     created_files: list[str] | None = None,
+    customer_map: dict[tuple[str, str], Customer] | None = None,
+    lookup_key: tuple[str, str] | None = None,
 ) -> None:
     raw_value = value_at(values, header_map.raw_index)
     canonical_value = value_at(values, header_map.canonical_index)
@@ -174,7 +237,7 @@ def _apply_row(
         )
         return
 
-    house_key = (block_key(cleaned_block), canonical)
+    house_key = lookup_key or (block_key(cleaned_block), canonical)
     if house_key in seen_keys:
         _add_issue(
             db,
@@ -197,13 +260,12 @@ def _apply_row(
         if value_at(values, index)
     }
 
-    customer = db.execute(
-        select(Customer).where(
-            Customer.canonical_house_number == canonical,
-            func.lower(func.btrim(Customer.block)) == block_key(cleaned_block),
-        )
-    ).scalar_one_or_none()
+    if customer_map is not None:
+        customer = customer_map.get(house_key)
+    else:
+        customer = _find_customer(db, canonical, cleaned_block)
 
+    created = False
     if customer is None:
         if not name:
             if not first_import:
@@ -242,18 +304,36 @@ def _apply_row(
             ),
             created_by=job.created_by,
         )
-        db.add(customer)
-        db.flush()
-        record_owner_history(
-            db,
-            customer,
-            owner_name=name,
-            previous_name=None,
-            action="initial",
-            changed_by=job.created_by,
-        )
-        job.created_count += 1
-    else:
+        try:
+            # Isolate the insert so a concurrent creator's unique conflict does
+            # not abort the outer row savepoint. After rollback, re-read the
+            # winning row and fall through to the normal update path.
+            with db.begin_nested():
+                db.add(customer)
+                db.flush()
+                record_owner_history(
+                    db,
+                    customer,
+                    owner_name=name,
+                    previous_name=None,
+                    action="initial",
+                    changed_by=job.created_by,
+                )
+        except IntegrityError as exc:
+            if not _is_unique_customer_conflict(exc):
+                raise
+            try:
+                db.expunge(customer)
+            except Exception:
+                pass
+            customer = _find_customer(db, canonical, cleaned_block)
+            if customer is None:
+                raise
+        else:
+            job.created_count += 1
+            created = True
+
+    if not created:
         if raw_value:
             customer.raw_house_number = canonical
         if name and name != customer.full_name:
@@ -362,6 +442,8 @@ def _apply_row(
     # successfully. The caller restores counters if the savepoint rolls back.
     seen_keys.add(house_key)
     seen_files.update(new_files)
+    if customer_map is not None:
+        customer_map[house_key] = customer
 
 
 def _audit_import(db, job: ImportJob, action: str) -> None:
@@ -452,6 +534,104 @@ def _fail(
     db.commit()
 
 
+def _iter_row_batches(path):
+    """Yield chunks of at most COMMIT_CHUNK_SIZE rows.
+
+    If reading the workbook fails after some rows have been read, yield that
+    partial batch first so those rows are processed, then re-raise. The caller
+    does not commit a partial batch after a failure.
+    """
+    batch = []
+    try:
+        for row in iter_rows(path):
+            batch.append(row)
+            if len(batch) >= COMMIT_CHUNK_SIZE:
+                yield batch
+                batch = []
+    except Exception:
+        if batch:
+            yield batch
+        raise
+    else:
+        if batch:
+            yield batch
+
+
+def _process_batch(
+    db,
+    job: ImportJob,
+    batch,
+    settings: Settings,
+    seen_keys: set[tuple[str, str]],
+    seen_files: set[str],
+    pending_chunk_files: list[str],
+    policy,
+    first_import: bool,
+) -> None:
+    prepared = []
+    keys: set[tuple[str, str]] = set()
+    for row_number, header_map, values in batch:
+        lookup_key = _row_lookup_key(header_map, values)
+        prepared.append((row_number, header_map, values, lookup_key))
+        if lookup_key is not None:
+            keys.add(lookup_key)
+
+    # The map is a per-chunk snapshot. Concurrent updates to an existing
+    # customer are not re-read, so this import's field updates win for the
+    # chunk. Missing keys are handled by the insert-conflict recovery path.
+    customer_map = {} if first_import else _load_customers_for_keys(db, keys)
+
+    for row_number, header_map, values, lookup_key in prepared:
+        created_before = job.created_count
+        updated_before = job.updated_count
+        files_before = job.files_ingested_count
+        issues_before = job.issues_count
+        row_created_files: list[str] = []
+        try:
+            with db.begin_nested():
+                _apply_row(
+                    db,
+                    job,
+                    row_number,
+                    header_map,
+                    values,
+                    settings,
+                    seen_keys,
+                    seen_files,
+                    policy,
+                    first_import=first_import,
+                    created_files=row_created_files,
+                    customer_map=customer_map,
+                    lookup_key=lookup_key,
+                )
+        except Exception:
+            logger.exception(
+                "import row failed", extra={"event": "import_row_failed"}
+            )
+            if lookup_key is not None:
+                customer_map.pop(lookup_key, None)
+            _cleanup_uncommitted_files(
+                db, row_created_files, settings, reason="row"
+            )
+            job.created_count = created_before
+            job.updated_count = updated_before
+            job.files_ingested_count = files_before
+            job.issues_count = issues_before
+            _add_issue(
+                db,
+                job,
+                row_number,
+                None,
+                "invalid_row",
+                None,
+                "The row could not be processed.",
+                issue_code="unexpected_row_error",
+            )
+        else:
+            pending_chunk_files.extend(row_created_files)
+        job.processed_rows += 1
+
+
 def process_job(job_id) -> None:
     session_factory = get_session_factory()
     with session_factory() as db:
@@ -479,52 +659,19 @@ def process_job(job_id) -> None:
             ) == 0
 
             committed_since_chunk = 0
-            for row_number, header_map, values in iter_rows(path):
-                created_before = job.created_count
-                updated_before = job.updated_count
-                files_before = job.files_ingested_count
-                issues_before = job.issues_count
-                row_created_files: list[str] = []
-                try:
-                    with db.begin_nested():
-                        _apply_row(
-                            db,
-                            job,
-                            row_number,
-                            header_map,
-                            values,
-                            settings,
-                            seen_keys,
-                            seen_files,
-                            policy,
-                            first_import=first_import,
-                            created_files=row_created_files,
-                        )
-                except Exception:
-                    logger.exception(
-                        "import row failed", extra={"event": "import_row_failed"}
-                    )
-                    _cleanup_uncommitted_files(
-                        db, row_created_files, settings, reason="row"
-                    )
-                    job.created_count = created_before
-                    job.updated_count = updated_before
-                    job.files_ingested_count = files_before
-                    job.issues_count = issues_before
-                    _add_issue(
-                        db,
-                        job,
-                        row_number,
-                        None,
-                        "invalid_row",
-                        None,
-                        "The row could not be processed.",
-                        issue_code="unexpected_row_error",
-                    )
-                else:
-                    pending_chunk_files.extend(row_created_files)
-                job.processed_rows += 1
-                committed_since_chunk += 1
+            for batch in _iter_row_batches(path):
+                _process_batch(
+                    db,
+                    job,
+                    batch,
+                    settings,
+                    seen_keys,
+                    seen_files,
+                    pending_chunk_files,
+                    policy,
+                    first_import,
+                )
+                committed_since_chunk += len(batch)
                 if committed_since_chunk >= COMMIT_CHUNK_SIZE:
                     db.commit()
                     pending_chunk_files.clear()
