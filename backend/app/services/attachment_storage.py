@@ -13,7 +13,12 @@ logger = logging.getLogger("records.attachments")
 
 
 def write_stream(
-    stream: BinaryIO, destination: Path, max_bytes: int, chunk_size: int
+    stream: BinaryIO,
+    destination: Path,
+    max_bytes: int,
+    chunk_size: int,
+    *,
+    exclusive: bool = False,
 ) -> int:
     destination.parent.mkdir(parents=True, exist_ok=True)
     temp_path = destination.with_name(f".upload-{uuid.uuid4().hex}.tmp")
@@ -36,7 +41,17 @@ def write_stream(
             os.fsync(target.fileno())
         if total == 0:
             raise RejectedFile("empty_file", "الملف فارغ.")
-        temp_path.replace(destination)
+        if exclusive:
+            try:
+                os.link(temp_path, destination)
+            except FileExistsError as exc:
+                raise RejectedFile(
+                    "copy_failed",
+                    "The destination already exists; the existing file was not overwritten.",
+                ) from exc
+            temp_path.unlink(missing_ok=True)
+        else:
+            temp_path.replace(destination)
         return total
     except Exception:
         temp_path.unlink(missing_ok=True)

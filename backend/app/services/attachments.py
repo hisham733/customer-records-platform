@@ -212,7 +212,11 @@ def store_imported_file(
         stored_path = build_stored_path(customer.id, attachment_id, file_type.extension)
         destination = resolve_stored_path(settings.attachment_root, stored_path)
         size = write_stream(
-            stream, destination, policy.max_file_size_bytes, settings.upload_chunk_bytes
+            stream,
+            destination,
+            policy.max_file_size_bytes,
+            settings.upload_chunk_bytes,
+            exclusive=True,
         )
 
     attachment = Attachment(
