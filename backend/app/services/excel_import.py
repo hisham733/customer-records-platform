@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -40,9 +41,27 @@ logger = logging.getLogger("records.excel_import")
 COMMIT_CHUNK_SIZE = 250
 
 
+@dataclass
+class ImportCounters:
+    processed_rows: int = 0
+    created_count: int = 0
+    updated_count: int = 0
+    files_ingested_count: int = 0
+    issues_count: int = 0
+
+
+def _persist_counters(job: ImportJob, counters: ImportCounters) -> None:
+    job.processed_rows = counters.processed_rows
+    job.created_count = counters.created_count
+    job.updated_count = counters.updated_count
+    job.files_ingested_count = counters.files_ingested_count
+    job.issues_count = counters.issues_count
+
+
 def _add_issue(
     db,
     job: ImportJob,
+    counters: ImportCounters,
     row_number: int,
     house_number: str | None,
     issue_type: str,
@@ -64,7 +83,7 @@ def _add_issue(
             message=message,
         )
     )
-    job.issues_count += 1
+    counters.issues_count += 1
 
 
 def _row_lookup_key(header_map, values) -> tuple[str, str] | None:
@@ -130,6 +149,7 @@ def _is_unique_customer_conflict(exc: IntegrityError) -> bool:
 def _apply_row(
     db,
     job: ImportJob,
+    counters: ImportCounters,
     row_number: int,
     header_map,
     values,
@@ -155,6 +175,7 @@ def _apply_row(
         _add_issue(
             db,
             job,
+            counters,
             row_number,
             None,
             "invalid_row",
@@ -171,6 +192,7 @@ def _apply_row(
         _add_issue(
             db,
             job,
+            counters,
             row_number,
             house_input,
             "invalid_row",
@@ -187,6 +209,7 @@ def _apply_row(
         _add_issue(
             db,
             job,
+            counters,
             row_number,
             house_input,
             "invalid_row",
@@ -213,6 +236,7 @@ def _apply_row(
         _add_issue(
             db,
             job,
+            counters,
             row_number,
             house_input,
             "invalid_row",
@@ -227,6 +251,7 @@ def _apply_row(
         _add_issue(
             db,
             job,
+            counters,
             row_number,
             house_input,
             "invalid_row",
@@ -242,6 +267,7 @@ def _apply_row(
         _add_issue(
             db,
             job,
+            counters,
             row_number,
             house_input,
             "duplicate_row",
@@ -272,6 +298,7 @@ def _apply_row(
                 _add_issue(
                     db,
                     job,
+                    counters,
                     row_number,
                     house_input,
                     "invalid_row",
@@ -330,7 +357,7 @@ def _apply_row(
             if customer is None:
                 raise
         else:
-            job.created_count += 1
+            counters.created_count += 1
             created = True
 
     if not created:
@@ -370,7 +397,7 @@ def _apply_row(
             phone=customer.phone,
         )
         customer.updated_at = datetime.now(UTC)
-        job.updated_count += 1
+        counters.updated_count += 1
         db.flush()
 
     new_files: set[str] = set()
@@ -385,6 +412,7 @@ def _apply_row(
             _add_issue(
                 db,
                 job,
+                counters,
                 row_number,
                 house_input,
                 resolution.issue_type,
@@ -400,6 +428,7 @@ def _apply_row(
             _add_issue(
                 db,
                 job,
+                counters,
                 row_number,
                 house_input,
                 "duplicate_file",
@@ -423,6 +452,7 @@ def _apply_row(
             _add_issue(
                 db,
                 job,
+                counters,
                 row_number,
                 house_input,
                 code,
@@ -436,7 +466,7 @@ def _apply_row(
             if created_files is not None:
                 created_files.append(attachment.stored_path)
             new_files.add(file_key)
-            job.files_ingested_count += 1
+            counters.files_ingested_count += 1
 
     # Commit in-memory duplicate state only after the row has completed
     # successfully. The caller restores counters if the savepoint rolls back.
@@ -560,6 +590,7 @@ def _iter_row_batches(path):
 def _process_batch(
     db,
     job: ImportJob,
+    counters: ImportCounters,
     batch,
     settings: Settings,
     seen_keys: set[tuple[str, str]],
@@ -582,16 +613,17 @@ def _process_batch(
     customer_map = {} if first_import else _load_customers_for_keys(db, keys)
 
     for row_number, header_map, values, lookup_key in prepared:
-        created_before = job.created_count
-        updated_before = job.updated_count
-        files_before = job.files_ingested_count
-        issues_before = job.issues_count
+        created_before = counters.created_count
+        updated_before = counters.updated_count
+        files_before = counters.files_ingested_count
+        issues_before = counters.issues_count
         row_created_files: list[str] = []
         try:
             with db.begin_nested():
                 _apply_row(
                     db,
                     job,
+                    counters,
                     row_number,
                     header_map,
                     values,
@@ -613,13 +645,14 @@ def _process_batch(
             _cleanup_uncommitted_files(
                 db, row_created_files, settings, reason="row"
             )
-            job.created_count = created_before
-            job.updated_count = updated_before
-            job.files_ingested_count = files_before
-            job.issues_count = issues_before
+            counters.created_count = created_before
+            counters.updated_count = updated_before
+            counters.files_ingested_count = files_before
+            counters.issues_count = issues_before
             _add_issue(
                 db,
                 job,
+                counters,
                 row_number,
                 None,
                 "invalid_row",
@@ -629,7 +662,7 @@ def _process_batch(
             )
         else:
             pending_chunk_files.extend(row_created_files)
-        job.processed_rows += 1
+        counters.processed_rows += 1
 
 
 def process_job(job_id) -> None:
@@ -648,6 +681,13 @@ def process_job(job_id) -> None:
         seen_keys: set[tuple[str, str]] = set()
         seen_files: set[str] = set()
         pending_chunk_files: list[str] = []
+        counters = ImportCounters(
+            processed_rows=job.processed_rows,
+            created_count=job.created_count,
+            updated_count=job.updated_count,
+            files_ingested_count=job.files_ingested_count,
+            issues_count=job.issues_count,
+        )
 
         try:
             inspection = inspect_workbook(path, settings.max_import_rows)
@@ -663,6 +703,7 @@ def process_job(job_id) -> None:
                 _process_batch(
                     db,
                     job,
+                    counters,
                     batch,
                     settings,
                     seen_keys,
@@ -673,14 +714,17 @@ def process_job(job_id) -> None:
                 )
                 committed_since_chunk += len(batch)
                 if committed_since_chunk >= COMMIT_CHUNK_SIZE:
+                    _persist_counters(job, counters)
                     db.commit()
                     pending_chunk_files.clear()
                     committed_since_chunk = 0
 
             if committed_since_chunk:
+                _persist_counters(job, counters)
                 db.commit()
                 pending_chunk_files.clear()
 
+            _persist_counters(job, counters)
             job.status = "completed"
             job.finished_at = datetime.now(UTC)
             db.flush()
