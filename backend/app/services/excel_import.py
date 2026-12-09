@@ -138,12 +138,10 @@ def _load_customers_for_keys(db, keys: set[tuple[str, str]]) -> dict[tuple[str, 
     }
 
 
-def _is_unique_customer_conflict(exc: IntegrityError) -> bool:
+def _is_customer_key_conflict(exc: IntegrityError) -> bool:
     original = getattr(exc, "orig", None)
     diag = getattr(original, "diag", None)
-    if getattr(diag, "constraint_name", None) == "ux_customers_block_canonical":
-        return True
-    return getattr(original, "sqlstate", None) == "23505"
+    return getattr(diag, "constraint_name", None) == "ux_customers_block_canonical"
 
 
 def _apply_row(
@@ -331,34 +329,18 @@ def _apply_row(
             ),
             created_by=job.created_by,
         )
-        try:
-            # Isolate the insert so a concurrent creator's unique conflict does
-            # not abort the outer row savepoint. After rollback, re-read the
-            # winning row and fall through to the normal update path.
-            with db.begin_nested():
-                db.add(customer)
-                db.flush()
-                record_owner_history(
-                    db,
-                    customer,
-                    owner_name=name,
-                    previous_name=None,
-                    action="initial",
-                    changed_by=job.created_by,
-                )
-        except IntegrityError as exc:
-            if not _is_unique_customer_conflict(exc):
-                raise
-            try:
-                db.expunge(customer)
-            except Exception:
-                pass
-            customer = _find_customer(db, canonical, cleaned_block)
-            if customer is None:
-                raise
-        else:
-            counters.created_count += 1
-            created = True
+        db.add(customer)
+        db.flush()
+        record_owner_history(
+            db,
+            customer,
+            owner_name=name,
+            previous_name=None,
+            action="initial",
+            changed_by=job.created_by,
+        )
+        counters.created_count += 1
+        created = True
 
     if not created:
         if raw_value:
@@ -587,6 +569,76 @@ def _iter_row_batches(path):
             yield batch
 
 
+def _attempt_row(
+    db,
+    job: ImportJob,
+    counters: ImportCounters,
+    row_number,
+    header_map,
+    values,
+    settings: Settings,
+    seen_keys: set[tuple[str, str]],
+    seen_files: set[str],
+    policy,
+    first_import: bool,
+    row_created_files: list[str],
+    customer_map: dict[tuple[str, str], Customer],
+    lookup_key: tuple[str, str] | None,
+) -> None:
+    with db.begin_nested():
+        _apply_row(
+            db,
+            job,
+            counters,
+            row_number,
+            header_map,
+            values,
+            settings,
+            seen_keys,
+            seen_files,
+            policy,
+            first_import=first_import,
+            created_files=row_created_files,
+            customer_map=customer_map,
+            lookup_key=lookup_key,
+        )
+
+
+def _record_row_failure(
+    db,
+    job: ImportJob,
+    counters: ImportCounters,
+    row_number,
+    lookup_key: tuple[str, str] | None,
+    customer_map: dict[tuple[str, str], Customer],
+    row_created_files: list[str],
+    settings: Settings,
+    created_before: int,
+    updated_before: int,
+    files_before: int,
+    issues_before: int,
+) -> None:
+    logger.exception("import row failed", extra={"event": "import_row_failed"})
+    if lookup_key is not None:
+        customer_map.pop(lookup_key, None)
+    _cleanup_uncommitted_files(db, row_created_files, settings, reason="row")
+    counters.created_count = created_before
+    counters.updated_count = updated_before
+    counters.files_ingested_count = files_before
+    counters.issues_count = issues_before
+    _add_issue(
+        db,
+        job,
+        counters,
+        row_number,
+        None,
+        "invalid_row",
+        None,
+        "The row could not be processed.",
+        issue_code="unexpected_row_error",
+    )
+
+
 def _process_batch(
     db,
     job: ImportJob,
@@ -618,47 +670,116 @@ def _process_batch(
         files_before = counters.files_ingested_count
         issues_before = counters.issues_count
         row_created_files: list[str] = []
+
         try:
-            with db.begin_nested():
-                _apply_row(
-                    db,
-                    job,
-                    counters,
-                    row_number,
-                    header_map,
-                    values,
-                    settings,
-                    seen_keys,
-                    seen_files,
-                    policy,
-                    first_import=first_import,
-                    created_files=row_created_files,
-                    customer_map=customer_map,
-                    lookup_key=lookup_key,
-                )
-        except Exception:
-            logger.exception(
-                "import row failed", extra={"event": "import_row_failed"}
-            )
-            if lookup_key is not None:
-                customer_map.pop(lookup_key, None)
-            _cleanup_uncommitted_files(
-                db, row_created_files, settings, reason="row"
-            )
-            counters.created_count = created_before
-            counters.updated_count = updated_before
-            counters.files_ingested_count = files_before
-            counters.issues_count = issues_before
-            _add_issue(
+            _attempt_row(
                 db,
                 job,
                 counters,
                 row_number,
-                None,
-                "invalid_row",
-                None,
-                "The row could not be processed.",
-                issue_code="unexpected_row_error",
+                header_map,
+                values,
+                settings,
+                seen_keys,
+                seen_files,
+                policy,
+                first_import,
+                row_created_files,
+                customer_map,
+                lookup_key,
+            )
+        except IntegrityError as exc:
+            if lookup_key is None or not _is_customer_key_conflict(exc):
+                _record_row_failure(
+                    db,
+                    job,
+                    counters,
+                    row_number,
+                    lookup_key,
+                    customer_map,
+                    row_created_files,
+                    settings,
+                    created_before,
+                    updated_before,
+                    files_before,
+                    issues_before,
+                )
+            else:
+                recovered = _find_customer(db, lookup_key[1], lookup_key[0])
+                if recovered is None:
+                    _record_row_failure(
+                        db,
+                        job,
+                        counters,
+                        row_number,
+                        lookup_key,
+                        customer_map,
+                        row_created_files,
+                        settings,
+                        created_before,
+                        updated_before,
+                        files_before,
+                        issues_before,
+                    )
+                else:
+                    if row_created_files:
+                        _cleanup_uncommitted_files(
+                            db, row_created_files, settings, reason="row"
+                        )
+                        row_created_files.clear()
+                    counters.created_count = created_before
+                    counters.updated_count = updated_before
+                    counters.files_ingested_count = files_before
+                    counters.issues_count = issues_before
+                    customer_map[lookup_key] = recovered
+                    try:
+                        _attempt_row(
+                            db,
+                            job,
+                            counters,
+                            row_number,
+                            header_map,
+                            values,
+                            settings,
+                            seen_keys,
+                            seen_files,
+                            policy,
+                            first_import,
+                            row_created_files,
+                            customer_map,
+                            lookup_key,
+                        )
+                    except Exception:
+                        _record_row_failure(
+                            db,
+                            job,
+                            counters,
+                            row_number,
+                            lookup_key,
+                            customer_map,
+                            row_created_files,
+                            settings,
+                            created_before,
+                            updated_before,
+                            files_before,
+                            issues_before,
+                        )
+                    else:
+                        pending_chunk_files.extend(row_created_files)
+        except Exception:
+            _record_row_failure(
+                db,
+                job,
+                counters,
+                row_number,
+                lookup_key,
+                customer_map,
+                row_created_files,
+                settings,
+                created_before,
+                updated_before,
+                files_before,
+                issues_before,
             )
         else:
             pending_chunk_files.extend(row_created_files)
