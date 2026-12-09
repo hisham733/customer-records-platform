@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from app.auth.sessions import is_session_valid
+from app.auth.sessions import is_session_valid, session_touch_interval
 
 NOW = datetime(2026, 11, 23, 12, 0, tzinfo=UTC)
 
@@ -41,3 +41,9 @@ def test_boundary_is_still_valid():
         now=NOW,
         idle_minutes=30,
     )
+
+
+def test_touch_interval_is_bounded_and_derived_from_idle_time():
+    assert session_touch_interval(30) == timedelta(seconds=60)
+    assert session_touch_interval(5) == timedelta(seconds=30)
+    assert session_touch_interval(1) == timedelta(seconds=6)
