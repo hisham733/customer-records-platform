@@ -47,7 +47,11 @@ Pop-Location
 $historyRevisions = @()
 foreach ($line in ($historyRaw -split "`r?`n")) {
     $trimmed = $line.Trim()
-    if ($trimmed -match '^([0-9a-zA-Z_]+)') { $historyRevisions += $Matches[1] }
+    if ($trimmed -match '^(?:<base>|[0-9a-zA-Z_]+)\s*->\s*([0-9a-zA-Z_]+)') {
+        $historyRevisions += $Matches[1]
+    } elseif ($trimmed -match '^([0-9a-zA-Z_]+)') {
+        $historyRevisions += $Matches[1]
+    }
 }
 if ($historyRevisions -notcontains $backupRevision) {
     Write-Error "Backup '$Set' was created by a newer or unknown database version ($backupRevision). Restore refused."
@@ -84,7 +88,9 @@ try {
             New-Item -ItemType Directory -Force -Path $target | Out-Null
         }
         if (Test-Path -LiteralPath $source) {
-            Copy-Item -LiteralPath $source -Destination $target -Recurse -Force
+            foreach ($child in (Get-ChildItem -LiteralPath $source -Force)) {
+                Copy-Item -LiteralPath $child.FullName -Destination $target -Recurse -Force
+            }
         }
     }
 
