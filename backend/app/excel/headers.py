@@ -10,6 +10,7 @@ _SPACE_RUN = re.compile(r"[\s_]+")
 _GENERIC_LABEL = re.compile(r"^(attachment|document)([\s_.\-]*\d+)?$", re.IGNORECASE)
 
 _ALIASES_RAW = {
+    "الرقم": "sequence",
     "canonical house number": "canonical",
     "canonical": "canonical",
     "رقم المنزل": "raw",
@@ -106,6 +107,8 @@ def map_headers(headers: list) -> HeaderMap:
         normalised = normalize_header(original)
         field_name = _FIELD_ALIASES.get(normalised)
         if field_name is not None:
+            if field_name == "sequence":
+                continue
             if field_name in seen:
                 first = seen[field_name] + 1
                 raise WorkbookHeaderError(

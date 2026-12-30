@@ -9,6 +9,8 @@ export interface Customer {
   block?: string | null
   phone?: string | null
   location?: string | null
+  latitude?: number | null
+  longitude?: number | null
   notes: string | null
   extra_fields: Record<string, unknown>
   created_by: string | null
@@ -30,6 +32,8 @@ export interface CustomerCreatePayload {
   block: string
   phone?: string | null
   location?: string | null
+  latitude?: number | null
+  longitude?: number | null
   notes?: string | null
   extra_fields?: Record<string, unknown>
 }
@@ -40,6 +44,8 @@ export interface CustomerUpdatePayload {
   block?: string | null
   phone?: string | null
   location?: string | null
+  latitude?: number | null
+  longitude?: number | null
   notes?: string | null
   extra_fields?: Record<string, unknown>
 }
@@ -65,7 +71,7 @@ export async function listCustomers(params: {
   if (params.phone) search.set('phone', params.phone)
   if (params.owner) search.set('owner', params.owner)
   search.set('page', String(params.page ?? 1))
-  search.set('page_size', String(params.pageSize ?? 500))
+  search.set('page_size', String(params.pageSize ?? 20))
   return apiRequest<CustomerList>(`/api/customers?${search.toString()}`, {
     signal: params.signal,
   })
@@ -154,10 +160,15 @@ export async function listOwnerHistory(params: {
   if (params.q) search.set('q', params.q)
   if (params.customerId) search.set('customer_id', params.customerId)
   search.set('page', String(params.page ?? 1))
-  search.set('page_size', String(params.pageSize ?? 500))
+  search.set('page_size', String(params.pageSize ?? 20))
   return apiRequest<OwnerHistoryPage>(`/api/customers/owner-history?${search.toString()}`, {
     signal: params.signal,
   })
+}
+
+export async function listBlocks(): Promise<string[]> {
+  const body = await apiRequest<{ blocks: string[] }>('/api/customers/blocks')
+  return body.blocks ?? []
 }
 
 export async function fetchCustomersTable(params: {
@@ -181,7 +192,7 @@ export async function fetchCustomersTable(params: {
   if (params.phone) search.set('phone', params.phone)
   if (params.owner) search.set('owner', params.owner)
   search.set('page', String(params.page ?? 1))
-  search.set('page_size', String(params.pageSize ?? 500))
+  search.set('page_size', String(params.pageSize ?? 20))
   return apiRequest<CustomerTableData>(`/api/customers/table?${search.toString()}`, {
     signal: params.signal,
   })
@@ -214,14 +225,16 @@ export interface OwnerRegisterPage {
 
 export async function listOwnerRegister(params: {
   q?: string
+  block?: string
   page?: number
   pageSize?: number
   signal?: AbortSignal
 }): Promise<OwnerRegisterPage> {
   const search = new URLSearchParams()
   if (params.q) search.set('q', params.q)
+  if (params.block) search.set('block', params.block)
   search.set('page', String(params.page ?? 1))
-  search.set('page_size', String(params.pageSize ?? 500))
+  search.set('page_size', String(params.pageSize ?? 20))
   return apiRequest<OwnerRegisterPage>(`/api/customers/owners?${search.toString()}`, {
     signal: params.signal,
   })

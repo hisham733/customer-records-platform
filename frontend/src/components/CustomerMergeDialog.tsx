@@ -164,7 +164,7 @@ export default function CustomerMergeDialog({
 
         {selected ? (
           <form onSubmit={(event) => void submit(event)} className="space-y-3">
-            <Field label="اكتب البلوك/رقم السكن للمصدر للتأكيد" htmlFor="merge-confirm">
+            <Field label="اكتب البلوك/رقم المنزل للمصدر للتأكيد" htmlFor="merge-confirm">
               <input
                 id="merge-confirm"
                 value={confirmation}

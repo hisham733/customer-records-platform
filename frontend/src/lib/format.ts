@@ -53,6 +53,41 @@ export function formatServerTime(value: string | null | undefined): string {
   return formatDateTime(value)
 }
 
+const RELATIVE_STEPS: { unit: Intl.RelativeTimeFormatUnit; seconds: number }[] = [
+  { unit: 'year', seconds: 31_536_000 },
+  { unit: 'month', seconds: 2_592_000 },
+  { unit: 'week', seconds: 604_800 },
+  { unit: 'day', seconds: 86_400 },
+  { unit: 'hour', seconds: 3_600 },
+  { unit: 'minute', seconds: 60 },
+]
+
+export function formatRelativeTime(value: string | null | undefined): string {
+  if (!value) {
+    return 'غير معروف'
+  }
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) {
+    return value
+  }
+  const deltaSeconds = (parsed.getTime() - Date.now()) / 1000
+  const absolute = Math.abs(deltaSeconds)
+  try {
+    const formatter = new Intl.RelativeTimeFormat(AR_LOCALE, { numeric: 'auto' })
+    if (absolute < 45) {
+      return formatter.format(0, 'second')
+    }
+    for (const step of RELATIVE_STEPS) {
+      if (absolute >= step.seconds) {
+        return formatter.format(Math.round(deltaSeconds / step.seconds), step.unit)
+      }
+    }
+    return formatter.format(Math.round(deltaSeconds), 'second')
+  } catch {
+    return formatDateTime(value)
+  }
+}
+
 export const PART_LABELS: Record<string, string> = {
   backend: 'خدمة التطبيق',
   database: 'قاعدة البيانات',

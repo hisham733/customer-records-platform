@@ -6,6 +6,12 @@
 > configuration, database record, migration or deployment was modified while producing it.
 > **File:** `PART_2_ARCHITECTURE.md`
 >
+> **Amendment 2026-12-03 (three):** import issues now carry a specific `issue_code`; the UI and Excel report group them by reason (e.g. missing name: rows 2, 45, 55, 98).
+>
+> **Amendment 2026-12-03 (two):** blocks are now a plain number or A/B only (uppercase, never `1A`);
+> block search is a typeable list on customers/table/owners; attachment merge deletes the source
+> files and requires `attachments.delete`.
+>
 > **Amendment 2026-12-03:** phone and location are now first-class columns; customer search is
 > field-specific (name, house, block, location, phone) and OR-ed when several fields are filled; the
 > global search is hidden; `extra_fields` is merged (not replaced) on update and holds only other
@@ -198,7 +204,7 @@ erDiagram
 ### Key terminology
 
 - **Customer** — one office record, identified by a **canonical house number**.
-- **Housing / السكن** — the UI name for the house number. It is the identity.
+- **Housing / رقم المنزل** — the UI name for the house number. It is the identity.
 - **Block / البلوك** — a required location classification. It is searchable, displayed, and **part of**
   identity.
 - **Canonical house number** — the normalized form stored in `customers.canonical_house_number`
@@ -225,7 +231,7 @@ A customer record holds exactly the four daily fields the office uses:
 |---|---|---|---|
 | المالك (owner) | `full_name` | `full_name` | yes |
 | البلوك (block) | `block` | `block` | no |
-| السكن (housing) | `raw_house_number` in requests | `canonical_house_number` + `raw_house_number` | yes |
+| رقم المنزل (housing) | `raw_house_number` in requests | `canonical_house_number` + `raw_house_number` | yes |
 | ملاحظات (notes) | `notes` | `notes` | no |
 
 Plus system fields: `id`, `house_number_sort_key`, `search_text`, `extra_fields`, `created_by`,
@@ -248,7 +254,7 @@ legacy data, which is why identity lives there and not in the name.
 - `backend/alembic/versions/0013_normalize_raw_house_number.py` — sets `raw_house_number` equal to
   `canonical_house_number` for existing rows.
 - `frontend/src/lib/customers.ts` — TypeScript `Customer` type and API helpers.
-- `frontend/src/lib/strings.ts` — `FIELDS` labels (المالك، البلوك، السكن، ملاحظات).
+- `frontend/src/lib/strings.ts` — `FIELDS` labels (المالك، البلوك، رقم المنزل، ملاحظات).
 
 ### 4. Important functions and classes
 
@@ -1655,7 +1661,7 @@ expected = {
     f"{source_block}/{source_customer.canonical_house_number.strip()}",
 }
 if confirmation.strip() not in expected:
-    raise ValidationFailure("البلوك أو رقم سكن المصدر غير مطابق للتأكيد.", ...)
+    raise ValidationFailure("البلوك أو رقم المنزل المصدر غير مطابق للتأكيد.", ...)
 
 if source_notes:
     label = f"— من السجل {source_house} (دمج {date}):"

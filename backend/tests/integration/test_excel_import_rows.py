@@ -125,15 +125,15 @@ def test_arabic_headers_import_block_and_search(client, admin, import_staging_ro
     job = import_rows(
         client,
         ["السكن", "الاسم", "البلوك", "ملاحظات"],
-        [["43 -- 6", "أحمد علي", "البلوك 4", "ملاحظة خاصة"]],
+        [["43 -- 6", "أحمد علي", "1", "ملاحظة خاصة"]],
     )
     assert job["status"] == "completed"
     assert job["created_count"] == 1
 
-    for query in ("احمد", "البلوك 4", "43-6", "ملاحظة"):
+    for query in ("احمد", "1", "43-6", "ملاحظة"):
         items = client.get("/api/customers", params={"q": query}).json()["items"]
         assert len(items) == 1, query
-        assert items[0]["block"] == "البلوك 4"
+        assert items[0]["block"] == "1"
         assert items[0]["canonical_house_number"] == "43-6"
 
 
@@ -170,7 +170,7 @@ def test_reimporting_the_arabic_export_updates_instead_of_duplicating(
         json={
             "raw_house_number": "43 -- 6",
             "full_name": "أحمد علي",
-            "block": "البلوك 4",
+            "block": "1",
             "notes": "ملاحظة",
         },
     ).json()
@@ -195,7 +195,7 @@ def test_reimporting_the_arabic_export_updates_instead_of_duplicating(
 
     refreshed = client.get(f"/api/customers/{created['id']}").json()
     assert refreshed["full_name"] == "أحمد علي"
-    assert refreshed["block"] == "البلوك 4"
+    assert refreshed["block"] == "1"
     assert refreshed["notes"] == "ملاحظة"
 
 
@@ -224,3 +224,85 @@ def test_import_maps_phone_and_location_columns(client, admin, import_staging_ro
     assert refreshed["phone"] == "12345678"
     assert refreshed["location"] == "حي الصفا"
     assert refreshed["extra_fields"] == {"Unit": "A"}
+
+
+def test_first_import_replaces_blank_name_with_unknown(
+    client, admin, db, import_staging_root
+):
+    from sqlalchemy import select
+
+    from app.models.customer import Customer
+    from app.models.owner_history import CustomerOwnerHistory
+
+    admin_login(client)
+    job = import_rows(
+        client,
+        ["Raw House Number", "Block", "Full Name"],
+        [["71", "1", ""], ["72", "1", "Named Owner"]],
+    )
+
+    assert job["status"] == "completed"
+    assert job["created_count"] == 2
+    assert job["updated_count"] == 0
+    assert job["issues_count"] == 0
+
+    unknown = client.get("/api/customers", params={"house": "71"}).json()["items"][0]
+    named = client.get("/api/customers", params={"house": "72"}).json()["items"][0]
+    assert unknown["full_name"] == "غير معروف"
+    assert named["full_name"] == "Named Owner"
+
+    entries = (
+        db.execute(
+            select(CustomerOwnerHistory).where(
+                CustomerOwnerHistory.customer_id == unknown["id"]
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert len(entries) == 1
+    assert entries[0].owner_name == "غير معروف"
+    assert entries[0].action == "initial"
+
+
+def test_blank_name_is_still_skipped_when_registry_has_data(
+    client, admin, import_staging_root
+):
+    admin_login(client)
+    client.post(
+        "/api/customers",
+        json={"raw_house_number": "90", "full_name": "Existing", "block": "9"},
+    )
+
+    job = import_rows(
+        client,
+        ["Raw House Number", "Block", "Full Name"],
+        [["73", "1", ""]],
+    )
+
+    assert job["status"] == "completed"
+    assert job["created_count"] == 0
+    assert job["updated_count"] == 0
+    assert job["issues_count"] == 1
+    assert client.get("/api/customers", params={"house": "73"}).json()["total"] == 0
+
+    issues = client.get(f"/api/excel/jobs/{job['id']}/issues").json()["items"]
+    assert issues[0]["issue_code"] == "missing_name"
+
+
+def test_import_accepts_spaces_between_hyphens_in_house_number(
+    client, admin, import_staging_root
+):
+    admin_login(client)
+    job = import_rows(
+        client,
+        ["Raw House Number", "Block", "Full Name"],
+        [["90- -1", "1", "Space Hyphen"]],
+    )
+    assert job["status"] == "completed"
+    assert job["created_count"] == 1
+    assert job["issues_count"] == 0
+
+    created = client.get("/api/customers", params={"house": "90-1"}).json()["items"][0]
+    assert created["canonical_house_number"] == "90-1"
+    assert created["full_name"] == "Space Hyphen"

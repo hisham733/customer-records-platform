@@ -6,6 +6,7 @@ export interface DataQualitySummary {
   duplicate_customers: number
   missing_block_customers: number
   invalid_house_customers: number
+  unknown_name_customers: number
 }
 
 export interface DuplicateMember {

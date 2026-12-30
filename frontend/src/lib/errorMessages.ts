@@ -36,10 +36,10 @@ export function errorMessage(error: unknown, fallback: string = FALLBACK): strin
       const block = context.existing_block
       if (typeof name === 'string' && name) {
         return typeof block === 'string' && block
-          ? `رقم السكن مسجل مسبقاً في البلوك ${block} باسم ${name}.`
-          : `رقم السكن مسجل مسبقاً باسم ${name}.`
+          ? `رقم المنزل مسجل مسبقاً في البلوك ${block} باسم ${name}.`
+          : `رقم المنزل مسجل مسبقاً باسم ${name}.`
       }
-      return 'رقم السكن مسجل مسبقاً لعميل آخر في هذا البلوك.'
+      return 'رقم المنزل مسجل مسبقاً لعميل آخر في هذا البلوك.'
     }
     default:
       return /[\u0600-\u06FF]/.test(error.message) ? error.message : fallback

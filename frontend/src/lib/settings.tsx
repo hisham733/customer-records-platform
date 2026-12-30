@@ -2,7 +2,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -10,6 +9,7 @@ import {
 } from 'react'
 
 import { DEFAULT_PUBLIC_SETTINGS, fetchPublicSettings, type PublicSettings } from './settingsApi'
+import { useConfigRefresh } from './useConfigRefresh'
 
 interface SettingsContextValue {
   settings: PublicSettings
@@ -35,7 +35,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const refresh = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
       const result = await fetchPublicSettings(etag.current)
       if (result.etag) {
@@ -49,27 +49,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }
   }, [applySettings])
 
-  useEffect(() => {
-    let active = true
-    const load = () => {
-      if (active) {
-        void refresh()
-      }
-    }
-    load()
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== 'hidden') {
-        load()
-      }
-    }, 3000)
-    const onFocus = () => load()
-    window.addEventListener('focus', onFocus)
-    return () => {
-      active = false
-      window.clearInterval(timer)
-      window.removeEventListener('focus', onFocus)
-    }
-  }, [refresh])
+  const refresh = useConfigRefresh(load)
 
   const value = useMemo<SettingsContextValue>(
     () => ({ settings, applySettings, refresh }),

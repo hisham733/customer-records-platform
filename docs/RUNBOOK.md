@@ -215,12 +215,18 @@ new attachment rows and files are included. Confirm a restore drill opens a samp
 
 ## 15. Excel export, import, and legacy documents (Phase 4)
 
-**Export.** Excel Sync → **Export to Excel** produces `customers-YYYY-MM-DD_HHMM.xlsx` with a
-`Customers` sheet (one row per customer, block, canonical house number, owner, phone, location, notes, document count, additional columns,
-document count) and a `Documents` sheet (one row per document with a clickable `/f/` link). Links open
-without sign-in from a device on the office network.
+**Export.** Excel Sync offers two downloads:
 
-**Import.** Excel Sync → choose an `.xlsx` (maximum 50 MB, 50,000 data rows). The upload returns a
+- **تصدير إلى إكسل** produces `customers-YYYY-MM-DD_HHMM.xlsx` with an `العملاء` sheet (block, canonical
+  house number, owner, phone, location, notes, document count, additional columns) and a `المستندات`
+  sheet (one row per document with a clickable `/f/` link). Links open without sign-in from a device on
+  the office network.
+- **السجل العام** produces `register-YYYY-MM-DD_HHMM.xlsx` with one sheet named `البلوكات ` in the
+  office register format (sequence number, name, block, house number, phone, location, notes). Column
+  checkboxes choose what is included; all seven are selected by default. Re-importing this file ignores
+  the `الرقم` sequence column.
+
+**Import.** Excel Sync → choose an `.xlsx` (maximum 50 MB, 50,000 data rows). On the first import into an empty registry, a row with no name is stored as «غير معروف»; edit the name before using change owner. The upload returns a
 queued job; the page polls it. Existing customers are matched by canonical house number and only
 non-blank cells update fields. A new customer needs a name. Duplicate house numbers within one workbook
 are reported and skipped. Existing documents are never deleted.
@@ -231,7 +237,7 @@ absolute paths, `file://` links, or relative paths under the mount. Columns whos
 `Attachment` or `Document` are treated as document columns. Valid files are copied (not moved) into
 managed storage with the 30 MB and type rules; paths outside the mount are refused.
 
-**Job results.** Every run records counts, row-level issues (row, house number, type, value, message),
+**Job results.** Every run records counts, row-level issues (row, house number, type, specific code, value, message), and a grouped summary by specific reason with row numbers; the Excel report has a `ملخص المشكلات` summary sheet plus the detailed sheet.
 and a downloadable `.xlsx` report. Users with `excel.import` and administrators can see jobs. One
 import runs at a time; a restart marks an interrupted job failed without removing saved rows or
 documents.
@@ -310,8 +316,7 @@ stays live, so customer records are never stored on the device.
 
 **Branding (administrator).** Open More → Branding. Choose a warm preset or enter a six-digit color,
 then optionally upload a PNG, JPEG, or SVG logo (up to 2 MB). The server rejects a color that fails
-contrast and generates the 180, 192, 512, and maskable icons from the logo. Save; every session —
-including already-open pages — updates within 5 seconds. Reset restores the default accent `#A84A26`
+contrast and generates the 180, 192, 512, and maskable icons from the logo. Save; already-open sessions update on their next focus or reload (no background polling). Reset restores the default accent `#A84A26`
 and the default mark. Standard users cannot open the page or call the write endpoint.
 
 **Home-screen icon.** The uploaded logo is used as the home-screen icon. Phones take the icon at install
@@ -335,7 +340,7 @@ is served by the frontend at `/sw.js`.
 | Status | `/status`, reached from **المزيد** |
 | Start | `/customers` (root `/` redirects) |
 | Add customer | `/customers/new` |
-| Customer fields | الاسم · البلوك · السكن · ملاحظات |
+| Customer fields | الاسم · البلوك · رقم المنزل · ملاحظات |
 | Excel sheets | العملاء · المستندات |
 | Install | iPhone Safari / Android Chrome; remove and re-add after a logo change |
 
@@ -374,8 +379,9 @@ customers first; migration `0014` aborts instead of guessing which record should
 - Customer merge is administrator-only (`customers.merge`), requires typed confirmation of the source
   house number, moves all source attachments with their IDs/public tokens, appends source notes, merges
   extras target-wins, then hard-deletes the source in one locked transaction.
-- Attachment merge (`attachments.merge` plus view/upload) accepts 2–20 PDF/JPG/JPEG/PNG documents,
-  preserves the chosen order, creates a new PDF with `source_type=merge`, keeps originals, and obeys the
+- Attachment merge (`attachments.merge` plus view/upload/delete) accepts 2–20 PDF/JPG/JPEG/PNG documents,
+  preserves the chosen order, creates a new PDF with `source_type=merge`, deletes the source rows/files/links,
+  and obeys the
   active 30 MB/PDF policy.
 - `customer.merged` and `attachment.merged` are append-only Activity entries; neither stores notes or
   document contents.

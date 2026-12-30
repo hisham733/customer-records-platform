@@ -66,7 +66,7 @@ describe('CustomerMergeDialog', () => {
     fireEvent.click(screen.getByText(/41-1/))
     expect(screen.getByText(/ستُضاف ملاحظات المصدر/)).toBeInTheDocument()
 
-    fireEvent.change(screen.getByLabelText('اكتب البلوك/رقم السكن للمصدر للتأكيد'), {
+    fireEvent.change(screen.getByLabelText('اكتب البلوك/رقم المنزل للمصدر للتأكيد'), {
       target: { value: 'A/41-1' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'دمج العميل' }))

@@ -10,7 +10,7 @@ import {
   getMissingBlock,
 } from '../src/lib/dataQuality'
 
-vi.mock('../src/lib/features', () => ({ MERGING_ENABLED: true }))
+vi.mock('../src/lib/features', () => ({ CUSTOMER_MERGING_ENABLED: true }))
 
 vi.mock('../src/lib/dataQuality', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/dataQuality')>()
@@ -49,6 +49,7 @@ beforeEach(() => {
     duplicate_customers: 2,
     missing_block_customers: 3,
     invalid_house_customers: 0,
+    unknown_name_customers: 4,
   })
   mockedGroups.mockResolvedValue({
     items: [
@@ -94,6 +95,7 @@ describe('DataQualityPage', () => {
     )
     expect((await screen.findAllByText(/أحمد علي/)).length).toBeGreaterThan(0)
     expect(screen.getByText('10')).toBeInTheDocument()
+    expect(screen.getByText('عملاء باسم «غير معروف»')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /بلا بلوك/ })).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /اجعله الهدف/ })[0]).toHaveAttribute(
       'href',
@@ -108,6 +110,7 @@ describe('DataQualityPage', () => {
       duplicate_customers: 0,
       missing_block_customers: 0,
       invalid_house_customers: 0,
+      unknown_name_customers: 0,
     })
     mockedGroups.mockResolvedValue({ items: [], page: 1, page_size: 25, total: 0, pages: 0 })
     mockedMissing.mockResolvedValue({ items: [], page: 1, page_size: 50, total: 0, pages: 0 })
@@ -119,7 +122,7 @@ describe('DataQualityPage', () => {
     )
     expect(await screen.findByText('لا توجد مجموعات تكرار محتملة.')).toBeInTheDocument()
     expect(screen.getByText('لا يوجد عملاء بلا بلوك.')).toBeInTheDocument()
-    expect(screen.getByText('لا توجد أرقام سكن غير صحيحة.')).toBeInTheDocument()
+    expect(screen.getByText('لا توجد أرقام منزل غير صحيحة.')).toBeInTheDocument()
   })
 
   it('requests the next pages', async () => {

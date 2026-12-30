@@ -16,6 +16,8 @@ class CustomerPublic(BaseModel):
     block: str
     phone: str
     location: str
+    latitude: float | None
+    longitude: float | None
     notes: str | None
     extra_fields: dict[str, Any]
     created_by: uuid.UUID | None
@@ -29,6 +31,8 @@ class CustomerCreate(BaseModel):
     block: str = Field(min_length=1, max_length=100)
     phone: str | None = Field(default=None, max_length=20)
     location: str | None = Field(default=None, max_length=255)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
     notes: str | None = None
     extra_fields: dict[str, Any] = Field(default_factory=dict)
 
@@ -43,6 +47,8 @@ class CustomerUpdate(BaseModel):
     block: str | None = Field(default=None, min_length=1, max_length=100)
     phone: str | None = Field(default=None, max_length=20)
     location: str | None = Field(default=None, max_length=255)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
     notes: str | None = None
     extra_fields: dict[str, Any] | None = None
 
@@ -57,6 +63,8 @@ def customer_to_public(customer) -> CustomerPublic:
         block=customer.block,
         phone=customer.phone or "",
         location=customer.location or "",
+        latitude=customer.latitude,
+        longitude=customer.longitude,
         notes=customer.notes,
         extra_fields=customer.extra_fields or {},
         created_by=customer.created_by,

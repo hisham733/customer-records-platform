@@ -29,9 +29,19 @@ export interface ImportIssue {
   id: string
   row_number: number
   house_number: string | null
+  block: string | null
   issue_type: string
+  issue_code: string | null
   value: string | null
   message: string
+}
+
+export interface IssueGroup {
+  code: string
+  issue_type: string
+  label: string
+  count: number
+  rows: number[]
 }
 
 export interface IssueList {
@@ -78,6 +88,31 @@ export async function downloadExport(): Promise<void> {
   await downloadFile('/api/excel/export', 'customers.xlsx')
 }
 
+export type RegisterColumn =
+  | 'seq'
+  | 'name'
+  | 'block'
+  | 'house'
+  | 'phone'
+  | 'location'
+  | 'notes'
+
+export const REGISTER_COLUMNS: { key: RegisterColumn; label: string }[] = [
+  { key: 'seq', label: 'الرقم' },
+  { key: 'name', label: 'الاسم' },
+  { key: 'block', label: 'بلوك' },
+  { key: 'house', label: 'رقم المنزل' },
+  { key: 'phone', label: 'الهاتف' },
+  { key: 'location', label: 'الموقع' },
+  { key: 'notes', label: 'الملاحظات' },
+]
+
+export async function downloadRegisterExport(columns: RegisterColumn[]): Promise<void> {
+  const search = new URLSearchParams()
+  search.set('columns', columns.join(','))
+  await downloadFile(`/api/excel/export-register?${search.toString()}`, 'register.xlsx')
+}
+
 export async function uploadImport(file: File): Promise<ImportJob> {
   const form = new FormData()
   form.append('file', file)
@@ -107,6 +142,11 @@ export async function getJob(id: string): Promise<ImportJob> {
 
 export async function listIssues(id: string): Promise<IssueList> {
   return apiRequest<IssueList>(`/api/excel/jobs/${id}/issues?page=1&page_size=200`)
+}
+
+export async function listIssueGroups(id: string): Promise<IssueGroup[]> {
+  const body = await apiRequest<{ groups: IssueGroup[] }>(`/api/excel/jobs/${id}/issue-groups`)
+  return body.groups ?? []
 }
 
 export async function downloadReport(id: string): Promise<void> {

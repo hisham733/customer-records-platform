@@ -11,20 +11,22 @@ from ..auth.dependencies import require_permission
 from ..config import get_settings
 from ..database import get_session
 from ..excel.import_workbook import WorkbookImportError, inspect_workbook
+from ..excel.register_workbook import RegisterColumnError
 from ..excel.report_workbook import build_issues_report
 from ..models.user import User
-from ..schemas.errors import ExcelInputError, ImportAlreadyRunning
+from ..schemas.errors import ExcelInputError, ImportAlreadyRunning, ValidationFailure
 from ..schemas.excel import issue_to_public, job_to_public
 from ..services import audit
 from ..services.attachment_paths import resolve_stored_path
 from ..services.attachment_storage import write_stream
-from ..services.excel_export import build_export
+from ..services.excel_export import build_export, build_register_export
 from ..services.excel_import import run_import_job
 from ..services.file_types import RejectedFile
 from ..services.import_jobs import (
     all_issues,
     create_job,
     get_job,
+    list_issue_groups,
     list_issues,
     list_jobs,
 )
@@ -48,6 +50,25 @@ def export_customers(
     _user: User = Depends(require_permission("excel.export")),
 ):
     content, filename = build_export(db)
+    return Response(
+        content=content,
+        media_type=XLSX_MEDIA_TYPE,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/export-register")
+def export_register(
+    columns: str | None = None,
+    db: Session = Depends(get_session),
+    _user: User = Depends(require_permission("excel.export")),
+):
+    try:
+        content, filename = build_register_export(db, columns)
+    except RegisterColumnError as exc:
+        raise ValidationFailure(
+            str(exc), [{"loc": ["query", "columns"], "msg": str(exc)}]
+        ) from exc
     return Response(
         content=content,
         media_type=XLSX_MEDIA_TYPE,
@@ -174,6 +195,15 @@ def get_job_issues(
         "total": total,
         "pages": pages,
     }
+
+
+@router.get("/jobs/{job_id}/issue-groups")
+def get_job_issue_groups(
+    job_id: uuid.UUID,
+    db: Session = Depends(get_session),
+    _user: User = Depends(require_permission("excel.import")),
+):
+    return {"groups": list_issue_groups(db, job_id)}
 
 
 @router.get("/jobs/{job_id}/report.xlsx")

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..config import Settings, get_settings
 from ..excel.export_workbook import build_customers_workbook
+from ..excel.register_workbook import build_register_workbook
 from ..models.attachment import Attachment
 from ..models.customer import Customer
 
@@ -34,4 +35,19 @@ def build_export(db: Session, settings: Settings | None = None) -> tuple[bytes, 
         customers, grouped, settings.effective_public_base_url
     )
     filename = f"customers-{datetime.now():%Y-%m-%d_%H%M}.xlsx"
+    return content, filename
+
+
+def build_register_export(
+    db: Session, columns: str | list[str] | None = None
+) -> tuple[bytes, str]:
+    customers = list(
+        db.execute(
+            select(Customer).order_by(
+                Customer.block_sort_key, Customer.house_number_sort_key, Customer.id
+            )
+        ).scalars()
+    )
+    content = build_register_workbook(customers, columns)
+    filename = f"register-{datetime.now():%Y-%m-%d_%H%M}.xlsx"
     return content, filename

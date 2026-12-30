@@ -24,7 +24,7 @@ PDF = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\
 def create_customer(session: ApiSession) -> dict:
     status, body = session.post(
         "/api/customers",
-        {"raw_house_number": f"L{uuid.uuid4().hex[:6]}", "full_name": "Acceptance Link", "block": "1"},
+        {"raw_house_number": str(900000 + uuid.uuid4().int % 100000), "full_name": "Acceptance Link", "block": "1"},
     )
     assert status == 201, body
     return body

@@ -18,7 +18,7 @@ _TRANSLATION = str.maketrans(
 )
 _DIACRITICS = re.compile(r"[\u064B-\u0652\u0670\u0640]")
 _WHITESPACE = re.compile(r"\s+")
-_HYPHEN_RUN = re.compile(r"\s*-+\s*")
+_HYPHEN_RUN = re.compile(r"\s*(?:-\s*)+")
 _SPACE_BETWEEN_DIGITS = re.compile(r"(?<=\d)\s+(?=\d)")
 
 

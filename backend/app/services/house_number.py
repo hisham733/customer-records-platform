@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-_HYPHEN_RUN = re.compile(r"\s*-+\s*")
+_HYPHEN_RUN = re.compile(r"\s*(?:-\s*)+")
 _SPACE_BETWEEN_DIGITS = re.compile(r"(?<=\d)\s+(?=\d)")
 _NUMERIC_SEGMENT = re.compile(r"^[0-9]+$")
 _NUMERIC_HOUSE = re.compile(r"^[0-9]+(?:-[0-9]+)*$")

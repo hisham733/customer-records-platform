@@ -38,7 +38,9 @@ class IssuePublic(BaseModel):
     id: uuid.UUID
     row_number: int
     house_number: str | None
+    block: str | None
     issue_type: str
+    issue_code: str | None
     value: str | None
     message: str
 
@@ -51,12 +53,26 @@ class IssueList(BaseModel):
     pages: int
 
 
+class IssueGroup(BaseModel):
+    code: str
+    issue_type: str
+    label: str
+    count: int
+    rows: list[int]
+
+
+class IssueGroupList(BaseModel):
+    groups: list[IssueGroup]
+
+
 def issue_to_public(issue: ImportIssue) -> IssuePublic:
     return IssuePublic(
         id=issue.id,
         row_number=issue.row_number,
         house_number=issue.house_number,
+        block=issue.block,
         issue_type=issue.issue_type,
+        issue_code=issue.issue_code or issue.issue_type,
         value=issue.value,
         message=issue.message,
     )

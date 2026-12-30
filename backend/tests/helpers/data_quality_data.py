@@ -59,7 +59,7 @@ def add_many_customers(db: Session, admin, count: int = 8000) -> None:
                 raw_house_number=str(number),
                 house_number_sort_key=house_number_sort_key(str(number)),
                 full_name=f"ساكن {number}",
-                block="البلوك 4",
+                block="1",
                 created_by=admin.id,
             )
             for number in range(start + 1, min(start + 1000, count) + 1)

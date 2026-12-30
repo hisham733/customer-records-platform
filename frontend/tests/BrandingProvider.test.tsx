@@ -29,7 +29,7 @@ afterEach(() => {
 })
 
 describe('BrandingProvider', () => {
-  it('applies the live branding and updates on the 3-second poll', async () => {
+  it('loads once, then refreshes only on focus after the cooldown', async () => {
     vi.useFakeTimers()
     mockedFetch.mockResolvedValueOnce({
       branding: {
@@ -55,6 +55,14 @@ describe('BrandingProvider', () => {
     expect(document.documentElement.style.getPropertyValue('--brand-accent-light-raw')).toBe(
       '63 107 90',
     )
+    expect(mockedFetch).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      vi.advanceTimersByTime(3000)
+      window.dispatchEvent(new Event('focus'))
+      await Promise.resolve()
+    })
+    expect(mockedFetch).toHaveBeenCalledTimes(1)
 
     mockedFetch.mockResolvedValueOnce({
       branding: {
@@ -68,8 +76,11 @@ describe('BrandingProvider', () => {
     })
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(3000)
+      vi.advanceTimersByTime(60_000)
+      window.dispatchEvent(new Event('focus'))
+      await Promise.resolve()
     })
+    expect(mockedFetch).toHaveBeenCalledTimes(2)
     expect(screen.getByTestId('version')).toHaveTextContent('3')
     expect(screen.getByTestId('accent')).toHaveTextContent('#7a3e48')
   })

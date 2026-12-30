@@ -153,16 +153,17 @@ test('loads the Arabic RTL shell and searches live', async ({ page }) => {
   await searchRequest
 })
 
-test('shows the five Arabic destinations and opens the Add page', async ({ page }, testInfo) => {
+test('shows the five Arabic destinations and opens Add from More', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium-mobile', 'the five-tab bar is the phone navigation')
   await page.goto('/customers')
 
   const nav = page.getByRole('navigation', { name: 'التنقل الرئيسي' }).last()
-  for (const label of ['العملاء', 'إضافة', 'مسح', 'إكسل', 'المزيد']) {
+  for (const label of ['الرئيسية', 'الملاك', 'العملاء', 'جدول العملاء', 'المزيد']) {
     await expect(nav.getByText(label, { exact: true })).toBeVisible()
   }
 
-  await nav.getByText('إضافة', { exact: true }).click()
+  await nav.getByText('المزيد', { exact: true }).click()
+  await page.getByRole('dialog', { name: 'المزيد' }).getByText('إضافة عميل', { exact: true }).click()
   await expect(page).toHaveURL(/\/customers\/new$/)
   await expect(page.getByRole('heading', { name: 'عميل جديد' })).toBeVisible()
 })
@@ -222,7 +223,7 @@ test('creates a customer with the four Arabic fields', async ({ page }) => {
   await page.goto('/customers/new')
   await page.getByLabel('الاسم').fill('أحمد علي')
   await page.getByLabel('البلوك').fill('البلوك 4')
-  await page.getByLabel('السكن').fill('43 -- 6')
+  await page.getByLabel('رقم المنزل').fill('43 -- 6')
   await page.getByLabel('ملاحظات').fill('ملاحظة')
   await page.getByRole('button', { name: 'حفظ العميل' }).click()
 
@@ -249,10 +250,10 @@ test('rejects a duplicate house number in Arabic', async ({ page }) => {
 
   await page.goto('/customers/new')
   await page.getByLabel('الاسم').fill('أحمد علي')
-  await page.getByLabel('السكن').fill('43 -- 6')
+  await page.getByLabel('رقم المنزل').fill('43 -- 6')
   await page.getByRole('button', { name: 'حفظ العميل' }).click()
 
-  await expect(page.getByRole('alert')).toHaveText('رقم السكن مسجل مسبقاً باسم أحمد علي.')
+  await expect(page.getByRole('alert')).toHaveText('رقم المنزل مسجل مسبقاً باسم أحمد علي.')
 })
 
 test('opens Status from More', async ({ page }, testInfo) => {

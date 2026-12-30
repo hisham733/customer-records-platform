@@ -5,7 +5,7 @@ import HouseNumber from '../components/HouseNumber'
 import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
 import { errorMessage } from '../lib/errorMessages'
-import { MERGING_ENABLED } from '../lib/features'
+import { CUSTOMER_MERGING_ENABLED } from '../lib/features'
 import { formatDateTime, formatNumber } from '../lib/format'
 import {
   getDataQualitySummary,
@@ -50,7 +50,7 @@ export default function DataQualityPage() {
       if (missingResult.status === 'fulfilled') setMissing(missingResult.value)
       else setError(errorMessage(missingResult.reason, 'تعذر تحميل العملاء بلا بلوك.'))
       if (invalidResult.status === 'fulfilled') setInvalid(invalidResult.value)
-      else setError(errorMessage(invalidResult.reason, 'تعذر تحميل أرقام السكن غير الصحيحة.'))
+      else setError(errorMessage(invalidResult.reason, 'تعذر تحميل أرقام المنزل غير الصحيحة.'))
       setLoading(false)
     })
     return () => { active = false }
@@ -67,7 +67,7 @@ export default function DataQualityPage() {
           جودة البيانات
         </h1>
         <p className="text-sm text-v2-ink-2">
-          راجع العملاء المحتمل تكرارهم والسجلات التي ينقصها البلوك.
+          راجع العملاء المحتمل تكرارهم والسجلات التي ينقصها البلوك والأسماء غير المعروفة.
         </p>
       </header>
 
@@ -81,7 +81,7 @@ export default function DataQualityPage() {
         <p className="py-8 text-center text-sm text-v2-ink-3">جارٍ تحميل جودة البيانات...</p>
       ) : (
         <>
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <Card className="p-4">
               <p className="text-xs text-v2-ink-3">إجمالي العملاء</p>
               <p className="mt-1 text-2xl font-semibold">{formatNumber(summary?.total_customers ?? 0)}</p>
@@ -99,8 +99,12 @@ export default function DataQualityPage() {
               <p className="mt-1 text-2xl font-semibold">{formatNumber(summary?.missing_block_customers ?? 0)}</p>
             </Card>
             <Card className="p-4">
-              <p className="text-xs text-v2-ink-3">أرقام سكن غير صحيحة</p>
+              <p className="text-xs text-v2-ink-3">أرقام منزل غير صحيحة</p>
               <p className="mt-1 text-2xl font-semibold">{formatNumber(summary?.invalid_house_customers ?? 0)}</p>
+            </Card>
+            <Card className="p-4">
+              <p className="text-xs text-v2-ink-3">عملاء باسم «غير معروف»</p>
+              <p className="mt-1 text-2xl font-semibold">{formatNumber(summary?.unknown_name_customers ?? 0)}</p>
             </Card>
           </section>
 
@@ -137,7 +141,7 @@ export default function DataQualityPage() {
                                 <span className="text-xs text-v2-ink-3">
                                   {formatNumber(member.attachment_count)} مستندات · {formatDateTime(member.updated_at)}
                                 </span>
-                                {MERGING_ENABLED ? (
+                                {CUSTOMER_MERGING_ENABLED ? (
                                   <Link
                                     className="rounded-lg border border-v2-line px-2 py-1 text-xs font-medium text-brand dark:border-v2-line"
                                     to={`/customers/${member.id}?mergeSource=${other.id}`}
@@ -197,13 +201,13 @@ export default function DataQualityPage() {
           </section>
 
           <section>
-            <h2 className="font-serif text-xl font-bold">أرقام سكن غير صحيحة</h2>
+            <h2 className="font-serif text-xl font-bold">أرقام منزل غير صحيحة</h2>
             <p className="text-xs text-v2-ink-3">
-              أرقام تحتوي حروفاً أو رموزاً. رقم السكن يجب أن يكون أرقاماً وشرطات فقط.
+              أرقام تحتوي حروفاً أو رموزاً. رقم المنزل يجب أن يكون أرقاماً وشرطات فقط.
             </p>
             {invalid.items.length === 0 ? (
               <p className="mt-3 rounded-xl border border-dashed border-v2-line p-4 text-sm text-v2-ink-3 dark:border-v2-line dark:text-v2-ink-3">
-                لا توجد أرقام سكن غير صحيحة.
+                لا توجد أرقام منزل غير صحيحة.
               </p>
             ) : (
               <ul className="mt-3 space-y-2">

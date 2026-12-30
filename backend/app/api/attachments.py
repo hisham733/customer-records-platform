@@ -145,6 +145,7 @@ def merge_attachments(
             "attachments.merge",
             "attachments.view",
             "attachments.upload",
+            "attachments.delete",
         )
     ),
 ):

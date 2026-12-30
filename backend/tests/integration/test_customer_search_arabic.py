@@ -26,8 +26,8 @@ def search(client, query):
 
 def test_search_matches_arabic_name_variants_and_diacritics(client, admin):
     admin_login(client)
-    created = create(client, "43 -- 6", "أحمد علي", "البلوك 4", "ملاحظة خاصة")
-    create(client, "44", "مصطفى كامل", "بلوك 5")
+    created = create(client, "43 -- 6", "أحمد علي", "1", "ملاحظة خاصة")
+    create(client, "44", "مصطفى كامل", "2")
 
     for query in ("أحمد", "احمد", "أَحْمَد"):
         items = search(client, query)
@@ -40,12 +40,12 @@ def test_search_matches_arabic_name_variants_and_diacritics(client, admin):
 
 def test_search_matches_block_housing_and_note(client, admin):
     admin_login(client)
-    created = create(client, "43 -- 6", "أحمد علي", "البلوك 4", "ملاحظة خاصة")
+    created = create(client, "43 -- 6", "أحمد علي", "1", "ملاحظة خاصة")
 
-    for query in ("البلوك 4", "بلوك", "43-6", "43 -- 6", "ملاحظة", "خاصة"):
+    for query in ("1", "43-6", "43 -- 6", "ملاحظة", "خاصة"):
         items = search(client, query)
         assert [item["id"] for item in items] == [created["id"]], query
-        assert items[0]["block"] == "البلوك 4"
+        assert items[0]["block"] == "1"
 
     assert search(client, "اسم غير موجود") == []
 
@@ -63,16 +63,16 @@ def test_arabic_search_survives_eight_thousand_records(client, admin, db):
                     raw_house_number=str(number),
                     house_number_sort_key=house_number_sort_key(str(number)),
                     full_name=f"ساكن {number}",
-                    block="البلوك 4",
-                    block_sort_key="Bالبلوك 4|البلوك 4",
+                    block="1",
+                    block_sort_key="A000000000001|1",
                     created_by=admin.id,
                 )
                 for number in range(start + 1, start + 1001)
             ]
         )
         db.commit()
-    created = create(client, "9001", "أحمد علي", "البلوك 4", "ملاحظة")
+    created = create(client, "9001", "أحمد علي", "1", "ملاحظة")
 
     items = search(client, "احمد")
     assert created["id"] in [item["id"] for item in items]
-    assert len(search(client, "البلوك 4")) >= 1
+    assert len(search(client, "1")) >= 1

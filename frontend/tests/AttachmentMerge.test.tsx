@@ -7,12 +7,12 @@ import { mergeAttachments } from '../src/lib/merge'
 
 vi.mock('../src/lib/auth', () => ({
   useCan: () => (permission: string) =>
-    ['attachments.merge', 'attachments.view', 'attachments.upload'].includes(permission),
+    ['attachments.merge', 'attachments.view', 'attachments.upload', 'attachments.delete'].includes(permission),
 }))
 vi.mock('../src/lib/dialog', () => ({
   useDialog: () => ({ confirm: vi.fn(async () => true) }),
 }))
-vi.mock('../src/lib/features', () => ({ MERGING_ENABLED: true }))
+vi.mock('../src/lib/features', () => ({ ATTACHMENT_MERGING_ENABLED: true }))
 vi.mock('../src/lib/attachments', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/attachments')>()
   return { ...actual, listAttachments: vi.fn() }
@@ -40,21 +40,22 @@ const first = {
   created_at: '2026-11-26T10:00:00Z',
 }
 const second = { ...first, id: 'a2', label: 'الثاني', original_filename: 'second.pdf', public_token: 't2', public_url: '/f/t2' }
+const merged = { ...first, id: 'a3', label: 'مستند مدمج', source_type: 'merge' as const, public_token: 't3', public_url: '/f/t3' }
 
 beforeEach(() => {
   mockedList.mockReset()
   mockedMerge.mockReset()
-  mockedList.mockResolvedValue([first, second])
+  mockedList.mockResolvedValueOnce([first, second]).mockResolvedValue([merged])
   mockedMerge.mockResolvedValue({
-    attachment: { ...first, id: 'a3', label: 'مستند مدمج', source_type: 'merge', public_token: 't3', public_url: '/f/t3' },
+    attachment: merged,
     pages: 2,
     source_ids: ['a1', 'a2'],
   })
 })
 
 describe('AttachmentList merge', () => {
-  it('selects, merges and keeps originals visible', async () => {
-    render(<AttachmentList customerId="c1" canDelete={false} />)
+  it('selects, merges and removes the originals', async () => {
+    render(<AttachmentList customerId="c1" canDelete />)
     expect(await screen.findByText('الأول')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'دمج مستندات' }))
     fireEvent.click(screen.getByLabelText('اختيار first.pdf'))
@@ -64,8 +65,9 @@ describe('AttachmentList merge', () => {
     await waitFor(() =>
       expect(mockedMerge).toHaveBeenCalledWith('c1', ['a1', 'a2'], 'مستند مدمج'),
     )
-    expect(await screen.findByText(/دون حذف الأصل/)).toBeInTheDocument()
-    expect(screen.getByText('الأول')).toBeInTheDocument()
-    expect(screen.getByText('الثاني')).toBeInTheDocument()
+    expect(await screen.findByText(/وحُذفت المستندات الأصلية/)).toBeInTheDocument()
+    expect(screen.getByText('مستند مدمج')).toBeInTheDocument()
+    expect(screen.queryByText('الأول')).not.toBeInTheDocument()
+    expect(screen.queryByText('الثاني')).not.toBeInTheDocument()
   })
 })

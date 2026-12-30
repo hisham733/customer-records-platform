@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+import { CUSTOMER_MERGING_ENABLED } from '../src/lib/features'
+
 const admin = {
   id: '1',
   username: 'admin',
@@ -93,6 +95,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('administrator merges a source customer into the target', async ({ page }) => {
+  test.skip(!CUSTOMER_MERGING_ENABLED, 'customer merging is disabled')
   await page.route('**/api/customers?*', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [source], page: 1, page_size: 10, total: 1, pages: 1 }) }),
   )
@@ -129,11 +132,14 @@ test('permitted user merges two attachments into a new PDF', async ({ page }) =>
   })
 
   await page.goto('/customers/c1')
+  await expect(page.getByRole('heading', { name: 'الهدف' })).toBeVisible()
+  await page.getByRole('button', { name: 'المستندات' }).click()
   await expect(page.getByText('الأول')).toBeVisible()
   await page.getByRole('button', { name: 'دمج مستندات' }).click()
   await page.getByLabel('اختيار first.pdf').check()
   await page.getByLabel('اختيار second.pdf').check()
   await page.getByRole('button', { name: /دمج 2 مستندات في PDF/ }).click()
-  await expect(page.getByText(/دون حذف الأصل/)).toBeVisible()
+  await page.getByRole('button', { name: 'دمج وحذف الأصل' }).click()
+  await expect(page.getByText(/وحُذفت المستندات الأصلية/)).toBeVisible()
   expect(merged?.attachment_ids).toEqual(['a1', 'a2'])
 })

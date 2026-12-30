@@ -1,5 +1,17 @@
 from __future__ import annotations
 
+ISSUE_CODE_LABELS = {
+    "missing_house": "رقم المنزل مفقود",
+    "invalid_house": "رقم المنزل غير صالح",
+    "missing_block": "بلوك مفقود",
+    "invalid_block": "بلوك غير صالح",
+    "invalid_phone": "هاتف غير صالح",
+    "location_too_long": "موقع طويل",
+    "missing_name": "اسم مفقود",
+    "duplicate_house_in_file": "رقم المنزل مكرر في الملف",
+    "unexpected_row_error": "خطأ غير متوقع في الصف",
+}
+
 ISSUE_LABELS = {
     "invalid_row": "صف غير صالح",
     "duplicate_row": "صف مكرر",
@@ -15,6 +27,15 @@ ISSUE_LABELS = {
 }
 
 ISSUE_MESSAGES = {
+    "missing_house": "رقم المنزل مطلوب.",
+    "invalid_house": "رقم المنزل يجب أن يحتوي أرقاماً وشرطات فقط.",
+    "missing_block": "البلوك مطلوب.",
+    "invalid_block": "البلوك يجب أن يكون رقماً أو A أو B فقط.",
+    "invalid_phone": "رقم الهاتف غير صالح.",
+    "location_too_long": "الموقع أطول من 255 حرفاً.",
+    "missing_name": "الاسم مطلوب لعميل جديد.",
+    "duplicate_house_in_file": "رقم المنزل مكرر داخل الملف لنفس البلوك.",
+    "unexpected_row_error": "تعذرت معالجة الصف.",
     "invalid_row": "البيانات غير صالحة في هذا الصف.",
     "duplicate_row": "رقم المنزل مكرر داخل الملف.",
     "missing_file": "الملف المرجعي غير موجود.",
@@ -39,7 +60,7 @@ STATUS_LABELS = {
 
 
 def issue_label(code: str) -> str:
-    return ISSUE_LABELS.get(code, code)
+    return ISSUE_CODE_LABELS.get(code) or ISSUE_LABELS.get(code, code)
 
 
 def issue_message(code: str, fallback: str = "") -> str:

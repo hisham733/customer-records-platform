@@ -147,7 +147,7 @@ function Foundations() {
         </Card>
       </Section>
 
-      <Section title="الطباعة" description="Amiri للعناوين، IBM Plex Sans Arabic للواجهة، أرقام جدولية للسكن.">
+      <Section title="الطباعة" description="Amiri للعناوين، IBM Plex Sans Arabic للواجهة، أرقام جدولية لرقم المنزل.">
         <Card className="divide-y divide-v2-line">
           <div className="flex flex-wrap items-end justify-between gap-2 p-4">
             <p className="font-serif text-3xl font-bold text-v2-ink">سجل العملاء</p>
@@ -226,7 +226,7 @@ const DEMO_ROWS: DemoRow[] = [
 const DEMO_COLUMNS: Column<DemoRow>[] = [
   {
     key: 'house',
-    header: 'السكن',
+    header: 'رقم المنزل',
     render: (row) => (
       <span className="font-mono text-sm font-semibold text-v2-action" dir="ltr">
         {row.house}
@@ -274,7 +274,7 @@ function Components() {
           <Field label="اسم المستخدم" htmlFor="demo-user" hint="أحرف لاتينية وأرقام">
             <Input id="demo-user" placeholder="ahmad.ali" />
           </Field>
-          <Field label="السكن" htmlFor="demo-house" error="رقم السكن مستخدم بالفعل.">
+          <Field label="رقم المنزل" htmlFor="demo-house" error="رقم المنزل مستخدم بالفعل.">
             <Input id="demo-house" defaultValue="43-6" invalid />
           </Field>
         </Card>
@@ -361,7 +361,7 @@ function Components() {
         <Card className="p-4">
           <PageHeader
             title="العملاء"
-            description="8,432 سجلاً · بحث فوري في الاسم والبلوك والسكن."
+            description="8,432 سجلاً · بحث فوري في الاسم والبلوك ورقم المنزل."
             actions={
               <>
                 <Button variant="secondary" size="sm">تصدير</Button>
@@ -448,7 +448,7 @@ function Motion() {
         <Demo title="رفض النموذج" description="اهتزاز مرة واحدة — 240ms">
           {() => (
             <div className="animate-v2-shake space-y-1">
-              <Field label="السكن" htmlFor="motion-house" error="رقم السكن مستخدم بالفعل.">
+              <Field label="رقم المنزل" htmlFor="motion-house" error="رقم المنزل مستخدم بالفعل.">
                 <Input id="motion-house" defaultValue="43-6" invalid />
               </Field>
             </div>

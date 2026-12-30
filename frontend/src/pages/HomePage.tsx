@@ -1,431 +1,615 @@
 import {
   AlertTriangle,
-  CheckCircle2,
   ChevronLeft,
   Clock,
-  FileSpreadsheet,
-  Files,
-  FolderOpen,
-  HardDrive,
   History,
-  Plus,
-  ScanLine,
-  Upload,
-  UploadCloud,
+  ListChecks,
+  RefreshCw,
+  Table2,
+  UserCog,
   UserPlus,
   Users,
   type LucideIcon,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
+import CustomerForm from '../components/CustomerForm'
+import PwaUpdateBanner from '../components/PwaUpdateBanner'
 import HouseNumber from '../components/HouseNumber'
-import { auditActionLabel, auditActorLabel } from '../lib/audit'
-import { formatBytes, formatDate, formatDateTime, formatNumber } from '../lib/format'
-import { fetchOverview, type Overview, type OverviewCustomer } from '../lib/overview'
+import Sheet from '../components/ui/Sheet'
+import { auditActionLabel, auditActorLabel, type AuditEvent } from '../lib/audit'
+import { useAuth, useCan } from '../lib/auth'
 import {
-  Avatar,
-  Badge,
-  Button,
-  Card,
-  DataTable,
-  EmptyState,
-  KpiCard,
-  PageHeader,
-  Skeleton,
-  StatusDot,
-  type Column,
-} from '../v2/kit'
+  createCustomer,
+  type CustomerCreatePayload,
+  type OwnerHistoryItem,
+} from '../lib/customers'
+import {
+  getCachedDashboard,
+  loadDashboard,
+  type DashboardData,
+} from '../lib/dashboard'
+import { useDialog } from '../lib/dialog'
+import { errorMessage } from '../lib/errorMessages'
+import { formatDateTime, formatNumber, formatRelativeTime } from '../lib/format'
+import { DASHBOARD } from '../lib/strings'
+import { Badge, Button, Card, EmptyState, PageHeader, Skeleton } from '../v2/kit'
 
-const customerColumns: Column<OverviewCustomer>[] = [
-  {
-    key: 'house',
-    header: 'السكن',
-    render: (row) => (
-      <Link
-        to={`/customers/${row.id}`}
-        className="font-mono text-sm font-semibold text-v2-action underline-offset-2 hover:underline"
-      >
-        <HouseNumber value={row.canonical_house_number} />
-      </Link>
-    ),
-  },
-  {
-    key: 'name',
-    header: 'المالك',
-    render: (row) => (
-      <Link
-        to={`/customers/${row.id}`}
-        className="flex items-center gap-2 font-medium text-v2-ink underline-offset-2 hover:text-v2-action hover:underline"
-      >
-        <Avatar name={row.full_name} size="sm" />
-        <span>{row.full_name}</span>
-      </Link>
-    ),
-  },
-  {
-    key: 'docs',
-    header: 'المستندات',
-    render: (row) => <Badge tone="neutral">{formatNumber(row.attachment_count)}</Badge>,
-  },
-  {
-    key: 'updated',
-    header: 'آخر تحديث',
-    align: 'end',
-    render: (row) => formatDate(row.updated_at),
-  },
-]
-
-function trend(values: number[] | undefined): number[] | undefined {
-  return values && values.some((value) => value > 0) ? values : undefined
+function text(value: unknown): string {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : ''
 }
 
-function QuickAction({
-  to,
-  icon: Icon,
-  label,
-  hint,
-  accent = 'green',
+function customerIdFor(event: AuditEvent): string | null {
+  if (event.entity?.type === 'customer' && event.entity.id) {
+    return event.entity.id
+  }
+  const customerId = event.metadata?.customer_id
+  return typeof customerId === 'string' ? customerId : null
+}
+
+function SectionHeading({
+  id,
+  title,
+  description,
+  action,
 }: {
-  to: string
-  icon: LucideIcon
-  label: string
-  hint: string
-  accent?: 'green' | 'navy' | 'brass'
+  id: string
+  title: string
+  description?: string
+  action?: ReactNode
 }) {
-  const accents = {
-    green: 'bg-v2-green-soft text-v2-green',
-    navy: 'bg-v2-action/10 text-v2-action',
-    brass: 'bg-v2-brass/10 text-v2-brass',
-  }[accent]
   return (
-    <Link
-      to={to}
-      className="group flex items-center gap-3 rounded-xl border border-v2-line bg-v2-card p-3 text-start transition duration-150 hover:bg-v2-muted"
-    >
-      <span className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] ${accents}`}>
-        <Icon className="h-4 w-4" aria-hidden="true" />
-      </span>
-      <span className="min-w-0">
-        <span className="block text-sm font-semibold text-v2-ink">{label}</span>
-        <span className="block truncate text-[11px] text-v2-ink-3">{hint}</span>
-      </span>
-    </Link>
-  )
-}
-
-function LoadingState() {
-  return (
-    <div className="space-y-5">
-      <Skeleton className="h-9 w-48" />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <Skeleton key={index} className="h-28 rounded-xl" />
-        ))}
+    <div className="flex flex-wrap items-end justify-between gap-2">
+      <div className="min-w-0">
+        <h2 id={id} className="font-serif text-xl font-bold text-v2-ink">
+          {title}
+        </h2>
+        {description ? <p className="text-xs text-v2-ink-3">{description}</p> : null}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <Skeleton key={index} className="h-16 rounded-xl" />
-        ))}
-      </div>
-      <Skeleton className="h-64 rounded-xl" />
+      {action}
     </div>
   )
 }
 
-export default function HomePage() {
-  const navigate = useNavigate()
-  const [data, setData] = useState<Overview | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
+function QuickTask({
+  icon: Icon,
+  label,
+  hint,
+  tone,
+  to,
+  onClick,
+}: {
+  icon: LucideIcon
+  label: string
+  hint: string
+  tone: 'green' | 'navy' | 'brass'
+  to?: string
+  onClick?: () => void
+}) {
+  const tones = {
+    green: 'bg-v2-green-soft text-v2-green',
+    navy: 'bg-v2-action/10 text-v2-action',
+    brass: 'bg-v2-brass/10 text-v2-brass',
+  }[tone]
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    setLoading(true)
-    try {
-      const result = await fetchOverview(signal)
-      setData(result)
-      setError(null)
-    } catch (caught) {
-      if (caught instanceof DOMException && caught.name === 'AbortError') {
-        return
-      }
-      setError(caught instanceof Error ? caught.message : 'تعذر تحميل النظرة العامة.')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const content = (
+    <>
+      <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] ${tones}`}>
+        <Icon className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold text-v2-ink">{label}</span>
+        <span className="mt-0.5 block text-[11px] text-v2-ink-3">{hint}</span>
+      </span>
+    </>
+  )
 
-  useEffect(() => {
-    const controller = new AbortController()
-    void load(controller.signal)
-    return () => controller.abort()
-  }, [load])
+  const className =
+    'group flex min-h-[76px] w-full items-center gap-3 rounded-xl border border-v2-line bg-v2-card p-4 text-start shadow-v2-sm transition duration-150 hover:-translate-y-0.5 hover:shadow-v2-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v2-action/40'
 
-  if (loading && !data) {
-    return <LoadingState />
-  }
-
-  if (error && !data) {
+  if (to) {
     return (
-      <Card className="p-6 text-center">
-        <AlertTriangle className="mx-auto h-6 w-6 text-v2-warning" aria-hidden="true" />
-        <p className="mt-3 font-serif text-lg font-bold text-v2-ink">تعذر تحميل النظرة العامة</p>
-        <p className="mt-1 text-sm text-v2-ink-2">{error}</p>
-        <Button className="mt-4" onClick={() => void load()}>
-          إعادة المحاولة
-        </Button>
-      </Card>
+      <Link to={to} className={className}>
+        {content}
+      </Link>
     )
   }
 
-  if (!data) {
-    return null
+  return (
+    <button type="button" onClick={onClick} className={className}>
+      {content}
+    </button>
+  )
+}
+
+function SectionError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <Card className="flex h-full flex-col items-start gap-3 p-4">
+      <span className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] bg-v2-warning/10 text-v2-warning">
+        <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+      </span>
+      <p role="alert" className="text-sm text-v2-ink-2">
+        {message}
+      </p>
+      <Button variant="secondary" size="sm" onClick={onRetry}>
+        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+        {DASHBOARD.retry}
+      </Button>
+    </Card>
+  )
+}
+
+function CardSkeleton({ lines = 2 }: { lines?: number }) {
+  return (
+    <Card className="p-4" aria-hidden="true">
+      <Skeleton className="h-3 w-24" />
+      <Skeleton className="mt-3 h-8 w-20" />
+      {Array.from({ length: lines }).map((_, index) => (
+        <Skeleton key={index} className="mt-2 h-3 w-full" />
+      ))}
+    </Card>
+  )
+}
+
+function ActivityDetails({ event }: { event: AuditEvent }) {
+  const metadata = event.metadata ?? {}
+  const rows: { label: string; value: string }[] = []
+  const push = (label: string, value: string) => {
+    if (value.trim()) rows.push({ label, value })
   }
 
-  const qualityIssues = data.data_quality
-    ? data.data_quality.duplicate_groups + data.data_quality.missing_block_customers
-    : null
-  const backupOk = data.backup?.last_success != null
+  push(DASHBOARD.houseNumber, text(metadata.house_number))
+  push(DASHBOARD.customer, text(metadata.full_name))
+
+  if (event.action === 'customer.owner_changed') {
+    push(DASHBOARD.previousOwner, text(metadata.previous_owner) || '—')
+    push(DASHBOARD.newOwner, text(metadata.new_owner) || '—')
+  }
+  if (event.action === 'customer.merged') {
+    push('من رقم المنزل', text(metadata.source_house_number))
+    push('إلى رقم المنزل', text(metadata.target_house_number))
+  }
+  if (event.action.startsWith('attachment.') || event.action.startsWith('import.')) {
+    push('الملف', text(metadata.filename))
+  }
+  if (metadata.total_rows !== undefined) {
+    push('الصفوف', formatNumber(Number(metadata.total_rows)))
+  }
+  if (metadata.issues_count !== undefined) {
+    push('الملاحظات', formatNumber(Number(metadata.issues_count)))
+  }
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="نظرة عامة"
-        overline="لوحة التحكم"
-        size="lg"
-        description="ملخص سجل العملاء والمستندات وآخر النشاط."
-        actions={
-          <>
-            <Button variant="secondary" size="sm" onClick={() => navigate('/customers')}>
-              <Users className="h-4 w-4" aria-hidden="true" />
-              العملاء
-            </Button>
-            <Button size="sm" onClick={() => navigate('/customers/new')}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              عميل جديد
-            </Button>
-          </>
+    <dl className="space-y-2.5">
+      <div className="flex items-start justify-between gap-3">
+        <dt className="text-xs font-semibold text-v2-ink-3">{DASHBOARD.operation}</dt>
+        <dd className="text-sm font-medium text-v2-ink">{auditActionLabel(event.action)}</dd>
+      </div>
+      <div className="flex items-start justify-between gap-3">
+        <dt className="text-xs font-semibold text-v2-ink-3">{DASHBOARD.user}</dt>
+        <dd className="text-sm text-v2-ink">{auditActorLabel(event.actor)}</dd>
+      </div>
+      <div className="flex items-start justify-between gap-3">
+        <dt className="text-xs font-semibold text-v2-ink-3">{DASHBOARD.dateTime}</dt>
+        <dd className="text-sm text-v2-ink">{formatDateTime(event.occurred_at)}</dd>
+      </div>
+      {rows.map((row, index) => (
+        <div key={`${row.label}-${index}`} className="flex items-start justify-between gap-3">
+          <dt className="text-xs font-semibold text-v2-ink-3">{row.label}</dt>
+          <dd className="max-w-[60%] break-words text-end text-sm text-v2-ink">{row.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function OwnershipRow({ item }: { item: OwnerHistoryItem }) {
+  return (
+    <li className="border-t border-v2-line py-2 first:border-t-0 first:pt-0">
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 font-mono text-xs font-semibold text-v2-ink">
+          <HouseNumber value={item.house_number} />
+          {item.block ? <span className="ms-1 font-sans text-[11px] text-v2-ink-3">· {item.block}</span> : null}
+        </span>
+        <span className="shrink-0 text-[11px] text-v2-ink-3">{formatRelativeTime(item.changed_at)}</span>
+      </div>
+      <p className="mt-0.5 truncate text-xs text-v2-ink-2">
+        من {item.previous_name ?? '—'} إلى <span className="font-semibold text-v2-ink">{item.owner_name}</span>
+      </p>
+    </li>
+  )
+}
+
+export default function HomePage() {
+  const { user } = useAuth()
+  const can = useCan()
+  const navigate = useNavigate()
+  const { toast } = useDialog()
+  const canViewCustomers = can('customers.view')
+  const canCreateCustomers = can('customers.create')
+  const isAdmin = user?.role === 'admin'
+  const cacheKey = useMemo(
+    () => (user ? `${user.id}:${user.role}:${[...user.permissions].sort().join(',')}` : 'anonymous'),
+    [user],
+  )
+
+  const [data, setData] = useState<DashboardData | null>(() => getCachedDashboard(cacheKey))
+  const [loading, setLoading] = useState(() => getCachedDashboard(cacheKey) === null)
+  const [fatalError, setFatalError] = useState<string | null>(null)
+  const [addOpen, setAddOpen] = useState(false)
+  const [addBusy, setAddBusy] = useState(false)
+  const [addError, setAddError] = useState<string | null>(null)
+  const [activity, setActivity] = useState<AuditEvent | null>(null)
+  const requestId = useRef(0)
+
+  useEffect(() => {
+    const cached = getCachedDashboard(cacheKey)
+    if (cached) {
+      setData(cached)
+      setLoading(false)
+      return
+    }
+
+    let active = true
+    const id = ++requestId.current
+    setLoading(true)
+    setFatalError(null)
+    loadDashboard({ key: cacheKey, canViewCustomers, isAdmin })
+      .then((result) => {
+        if (active && requestId.current === id) {
+          setData(result)
         }
-      />
+      })
+      .catch((caught) => {
+        if (active && requestId.current === id) {
+          setFatalError(errorMessage(caught, DASHBOARD.loadError))
+        }
+      })
+      .finally(() => {
+        if (active && requestId.current === id) {
+          setLoading(false)
+        }
+      })
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="المؤشرات">
-        <KpiCard
-          label="العملاء"
-          value={formatNumber(data.customers_total)}
-          delta="إجمالي السجلات · آخر 8 أسابيع"
-          deltaTone="flat"
-          icon={Users}
-          spark={trend(data.trends?.customers)}
-        />
-        <KpiCard
-          label="المستندات"
-          value={formatNumber(data.documents_total)}
-          delta="ملف محفوظ · آخر 8 أسابيع"
-          deltaTone="flat"
-          icon={Files}
-          spark={trend(data.trends?.documents)}
-        />
-        <KpiCard
-          label="التخزين المستخدم"
-          value={formatBytes(data.storage_bytes)}
-          delta="نمو آخر 8 أسابيع"
-          deltaTone="flat"
-          icon={HardDrive}
-          spark={trend(data.trends?.storage)}
-        />
-        <KpiCard
-          label="عمليات الرفع"
-          value={formatNumber(data.uploads_this_week)}
-          delta="خلال آخر 7 أيام"
-          deltaTone="flat"
-          icon={UploadCloud}
-          spark={trend(data.trends?.uploads)}
-        />
-      </section>
+    return () => {
+      active = false
+    }
+  }, [cacheKey, canViewCustomers, isAdmin])
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="إجراءات سريعة">
-        <QuickAction to="/customers/new" icon={UserPlus} label="عميل جديد" hint="إضافة سجل خلال دقيقة" accent="navy" />
-        <QuickAction to="/customers?scan=1" icon={ScanLine} label="مسح مستند" hint="تصوير وإرسال كـ PDF" />
-        <QuickAction to="/customers" icon={Upload} label="رفع ملفات" hint="PDF أو صور أو Office" />
-        <QuickAction to="/excel" icon={FileSpreadsheet} label="استيراد Excel" hint="تحديث جماعي للسجلات" accent="brass" />
-      </section>
+  const refresh = useCallback(async () => {
+    setFatalError(null)
+    try {
+      const result = await loadDashboard({
+        key: cacheKey,
+        canViewCustomers,
+        isAdmin,
+        force: true,
+      })
+      setData(result)
+    } catch (caught) {
+      setFatalError(errorMessage(caught, DASHBOARD.loadError))
+    } finally {
+      setLoading(false)
+    }
+  }, [cacheKey, canViewCustomers, isAdmin])
 
-      <div className={data.activity ? 'grid grid-cols-1 gap-4 xl:grid-cols-3' : ''}>
-        <Card className={data.activity ? 'min-w-0 xl:col-span-2' : 'min-w-0'}>
-          <div className="flex items-center justify-between gap-2 p-4 pb-3">
-            <div>
-              <h2 className="font-serif text-lg font-bold text-v2-ink">العملاء</h2>
-              <p className="text-xs text-v2-ink-3">مرتبون حسب البلوك ثم السكن</p>
-            </div>
-            <Button variant="ghost" size="sm" onClick={() => navigate('/customers')}>
-              عرض الكل
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </div>
-          {data.recent_customers.length === 0 ? (
-            <div className="p-4 pt-0">
-              <EmptyState
-                icon={Users}
-                title="لا يوجد عملاء بعد"
-                description="أضف أول عميل ليظهر هنا."
-                action={
-                  <Button size="sm" onClick={() => navigate('/customers/new')}>
-                    عميل جديد
-                  </Button>
-                }
-              />
-            </div>
-          ) : (
-            <DataTable
-              columns={customerColumns}
-              rows={data.recent_customers}
-              getKey={(row) => row.id}
-              onRowClick={(row) => navigate(`/customers/${row.id}`)}
-              className="rounded-none border-0 border-t border-v2-line"
-            />
-          )}
-        </Card>
+  const keepFresh = useCallback(async () => {
+    try {
+      const result = await loadDashboard({ key: cacheKey, canViewCustomers, isAdmin })
+      setData(result)
+    } catch {
+      // The visible sections keep their own error/retry state.
+    }
+  }, [cacheKey, canViewCustomers, isAdmin])
 
-        {data.activity ? (
-          <Card className="p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-serif text-lg font-bold text-v2-ink">النشاط</h2>
-              <Button variant="ghost" size="sm" onClick={() => navigate('/activity')}>
-                <History className="h-4 w-4" aria-hidden="true" />
-                السجل
-              </Button>
-            </div>
-            {data.activity.length === 0 ? (
-              <p className="mt-3 text-sm text-v2-ink-2">لا يوجد نشاط بعد.</p>
-            ) : (
-              <ol className="mt-3 space-y-3">
-                {data.activity.map((event) => (
-                  <li key={event.id} className="flex items-start gap-3">
-                    <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-v2-action/10 text-v2-action">
-                      <History className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-v2-ink">
-                        {auditActionLabel(event.action)}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-v2-ink-3">
-                        {auditActorLabel(event.actor)} · {formatDateTime(event.occurred_at)}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </Card>
+  async function handleCreate(payload: CustomerCreatePayload) {
+    setAddBusy(true)
+    setAddError(null)
+    try {
+      const created = await createCustomer(payload)
+      setAddOpen(false)
+      toast(`تم حفظ العميل ${created.full_name}.`)
+      await keepFresh()
+    } catch (caught) {
+      setAddError(errorMessage(caught, 'تعذر حفظ العميل. حاول مرة أخرى.'))
+    } finally {
+      setAddBusy(false)
+    }
+  }
+
+  const overview = data?.overview ?? null
+  const ownerHistory = data?.ownerHistory ?? null
+  const dataQuality = data?.dataQuality ?? null
+  const overviewError = data?.errors.overview ?? null
+  const ownerError = data?.errors.ownerHistory ?? null
+  const qualityError = data?.errors.dataQuality ?? null
+  const activityItems = (overview?.activity ?? []).slice(0, 5)
+
+  const quickCards: ReactNode[] = []
+  if (canCreateCustomers) {
+    quickCards.push(
+      <QuickTask
+        key="add"
+        icon={UserPlus}
+        label={DASHBOARD.addCustomer}
+        hint={DASHBOARD.addCustomerHint}
+        tone="navy"
+        onClick={() => {
+          setAddError(null)
+          setAddOpen(true)
+        }}
+      />,
+    )
+  }
+  if (canViewCustomers) {
+    quickCards.push(
+      <QuickTask
+        key="all-customers"
+        icon={Users}
+        label={DASHBOARD.viewAllCustomers}
+        hint={DASHBOARD.viewAllCustomersHint}
+        tone="green"
+        to="/customers"
+      />,
+      <QuickTask
+        key="table"
+        icon={Table2}
+        label={DASHBOARD.customerTable}
+        hint={DASHBOARD.customerTableHint}
+        tone="brass"
+        to="/table"
+      />,
+    )
+  }
+
+  const showingSkeletons = loading && !data
+
+  return (
+    <div className="space-y-7">
+      <div>
+        <PageHeader
+          title={DASHBOARD.title}
+          overline={DASHBOARD.overline}
+          size="lg"
+          description={DASHBOARD.description}
+        />
+        {data?.updatedAt ? (
+          <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-v2-ink-3">
+            <Clock className="h-3 w-3" aria-hidden="true" />
+            {DASHBOARD.lastUpdated}: {formatDateTime(new Date(data.updatedAt).toISOString())}
+          </p>
         ) : null}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Card className="p-4 xl:col-span-2">
-          <h2 className="font-serif text-lg font-bold text-v2-ink">تنبيهات التشغيل</h2>
-          <div className="mt-3 divide-y divide-v2-line">
-            {data.data_quality ? (
-              <div className="flex items-center justify-between gap-3 py-2.5">
-                <StatusDot tone={qualityIssues && qualityIssues > 0 ? 'warn' : 'ok'}>
-                  جودة البيانات
-                </StatusDot>
-                <span className="text-xs text-v2-ink-2">
-                  {qualityIssues === 0
-                    ? 'لا توجد ملاحظات مفتوحة'
-                    : `${formatNumber(qualityIssues ?? 0)} ملاحظة مفتوحة`}
-                </span>
-              </div>
-            ) : null}
-            {data.backup ? (
-              <div className="flex items-center justify-between gap-3 py-2.5">
-                <StatusDot tone={backupOk ? 'ok' : 'warn'}>آخر نسخة احتياطية</StatusDot>
-                <span className="text-xs text-v2-ink-2">
-                  {data.backup.last_success
-                    ? formatDateTime(data.backup.last_success.finished_at)
-                    : data.backup.last_attempt?.status === 'failed'
-                      ? 'فشلت آخر محاولة'
-                      : 'لم تُسجّل بعد'}
-                </span>
-              </div>
-            ) : null}
-            <div className="flex items-center justify-between gap-3 py-2.5">
-              <StatusDot tone="info">التخزين</StatusDot>
-              <span className="text-xs tabular-nums text-v2-ink-2">
-                {formatBytes(data.storage_bytes)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-3 py-2.5">
-              <StatusDot tone="ok">المستندات</StatusDot>
-              <span className="text-xs tabular-nums text-v2-ink-2">
-                {formatNumber(data.documents_total)} ملف
-              </span>
-            </div>
-          </div>
+      {fatalError ? (
+        <Card className="flex flex-wrap items-center justify-between gap-3 border-v2-warning/30 bg-v2-warning/5 p-4">
+          <p role="alert" className="text-sm text-v2-ink-2">
+            {fatalError}
+          </p>
+          <Button variant="secondary" size="sm" onClick={() => void refresh()}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            {DASHBOARD.retry}
+          </Button>
         </Card>
+      ) : null}
 
-        {data.last_import ? (
-          <Card className="p-4">
-            <div className="flex items-center gap-2">
-              <FolderOpen className="h-4 w-4 text-v2-action" aria-hidden="true" />
-              <h2 className="font-serif text-lg font-bold text-v2-ink">آخر استيراد</h2>
-            </div>
-            <p className="mt-3 truncate text-sm font-semibold text-v2-ink">
-              {data.last_import.filename}
-            </p>
-            <p className="mt-1 text-xs text-v2-ink-3">
-              {formatNumber(data.last_import.total_rows)} صفاً ·{' '}
-              {formatNumber(data.last_import.issues_count)} ملاحظات
-            </p>
-            <div className="mt-3 flex items-center gap-2">
-              <Badge tone={data.last_import.status === 'completed' ? 'success' : 'warning'}>
-                {data.last_import.status === 'completed'
-                  ? 'مكتمل'
-                  : data.last_import.status === 'failed'
-                    ? 'فشل'
-                    : 'قيد التشغيل'}
-              </Badge>
-              <span className="inline-flex items-center gap-1 text-[11px] text-v2-ink-3">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                {formatDateTime(data.last_import.created_at)}
-              </span>
-            </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="mt-4 w-full"
-              onClick={() => navigate('/excel')}
-            >
-              <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-              فتح تقرير الاستيراد
-            </Button>
-          </Card>
-        ) : (
-          <Card className="p-4">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-v2-green" aria-hidden="true" />
-              <h2 className="font-serif text-lg font-bold text-v2-ink">ملخص سريع</h2>
-            </div>
-            <div className="mt-3 space-y-3 text-sm text-v2-ink-2">
-              <p className="flex items-center gap-2">
-                <Users className="h-4 w-4 text-v2-action" aria-hidden="true" />
-                {formatNumber(data.customers_total)} عميلاً ·{' '}
-                {formatNumber(data.documents_total)} مستنداً
-              </p>
-              <p className="flex items-center gap-2">
-                <UploadCloud className="h-4 w-4 text-v2-green" aria-hidden="true" />
-                {formatNumber(data.uploads_this_week)} عملية رفع في آخر 7 أيام
-              </p>
-              <Link
-                to="/customers"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-v2-action underline-offset-4 hover:underline"
-              >
-                فتح سجل العملاء
+      {quickCards.length > 0 ? (
+        <section aria-labelledby="quick-tasks-heading" className="space-y-3">
+          <SectionHeading id="quick-tasks-heading" title={DASHBOARD.quickTasks} />
+          <div className="grid gap-3 sm:grid-cols-3">{quickCards}</div>
+        </section>
+      ) : null}
+
+      {canViewCustomers || isAdmin ? (
+        <section aria-labelledby="monitoring-heading" className="space-y-3">
+          <SectionHeading id="monitoring-heading" title={DASHBOARD.monitoring} />
+          <div className="grid gap-3 md:grid-cols-3">
+            {canViewCustomers ? (
+              showingSkeletons ? (
+                <CardSkeleton lines={1} />
+              ) : overviewError || !overview ? (
+                <SectionError message={overviewError ?? DASHBOARD.loadError} onRetry={() => void refresh()} />
+              ) : (
+                <Link to="/customers" className="block min-w-0">
+                  <Card interactive className="flex h-full flex-col p-4">
+                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] bg-v2-action/10 text-v2-action">
+                      <Users className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <p className="mt-3 text-xs font-semibold text-v2-ink-3">{DASHBOARD.totalCustomers}</p>
+                    <p className="mt-1 text-3xl font-semibold tabular-nums text-v2-ink">
+                      {formatNumber(overview.customers_total)}
+                    </p>
+                    <p className="mt-1 text-xs text-v2-ink-2">{DASHBOARD.totalCustomersHint}</p>
+                  </Card>
+                </Link>
+              )
+            ) : null}
+
+            {isAdmin ? (
+              showingSkeletons ? (
+                <CardSkeleton lines={2} />
+              ) : qualityError || !dataQuality ? (
+                <SectionError message={qualityError ?? DASHBOARD.loadError} onRetry={() => void refresh()} />
+              ) : (
+                <Link to="/data-quality" className="block min-w-0">
+                  <Card interactive className="flex h-full flex-col p-4">
+                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] bg-v2-brass/10 text-v2-brass">
+                      <ListChecks className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <p className="mt-3 text-xs font-semibold text-v2-ink-3">{DASHBOARD.dataQuality}</p>
+                    <p className="mt-1 text-3xl font-semibold tabular-nums text-v2-ink">
+                      {formatNumber(dataQuality.duplicate_groups)}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-v2-ink-3">{DASHBOARD.duplicateGroups}</p>
+                    <p className="mt-1 text-xs text-v2-ink-2">
+                      {formatNumber(dataQuality.missing_block_customers)} {DASHBOARD.missingBlock} ·{' '}
+                      {formatNumber(dataQuality.invalid_house_customers)} {DASHBOARD.invalidHouse}
+                    </p>
+                  </Card>
+                </Link>
+              )
+            ) : null}
+
+            {canViewCustomers ? (
+              showingSkeletons ? (
+                <CardSkeleton lines={3} />
+              ) : ownerError || !ownerHistory ? (
+                <SectionError message={ownerError ?? DASHBOARD.loadError} onRetry={() => void refresh()} />
+              ) : (
+                <Link to="/owners" className="block min-w-0">
+                  <Card interactive className="flex h-full flex-col p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] bg-v2-green-soft text-v2-green">
+                        <UserCog className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <Badge tone="neutral">{formatNumber(ownerHistory.total)}</Badge>
+                    </div>
+                    <p className="mt-3 text-xs font-semibold text-v2-ink-3">
+                      {DASHBOARD.ownershipChanges}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-v2-ink-3">{DASHBOARD.ownershipHint}</p>
+                    {ownerHistory.items.length === 0 ? (
+                      <p className="mt-3 rounded-lg border border-dashed border-v2-line p-3 text-xs text-v2-ink-3">
+                        {DASHBOARD.ownershipEmpty}
+                      </p>
+                    ) : (
+                      <ul className="mt-2 min-w-0">
+                        {ownerHistory.items.slice(0, 3).map((item) => (
+                          <OwnershipRow key={item.id} item={item} />
+                        ))}
+                      </ul>
+                    )}
+                    <span className="mt-auto inline-flex items-center gap-1 pt-3 text-xs font-semibold text-v2-action">
+                      {DASHBOARD.ownershipLink}
+                      <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </Card>
+                </Link>
+              )
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {isAdmin ? (
+        <section aria-labelledby="activity-heading" className="space-y-3">
+          <SectionHeading
+            id="activity-heading"
+            title={DASHBOARD.recentActivity}
+            action={
+              <Button variant="ghost" size="sm" onClick={() => navigate('/activity')}>
+                <History className="h-4 w-4" aria-hidden="true" />
+                {DASHBOARD.viewAllActivity}
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </div>
-          </Card>
-        )}
-      </div>
+              </Button>
+            }
+          />
+
+          {showingSkeletons ? (
+            <Card className="space-y-3 p-4" aria-hidden="true">
+              {Array.from({ length: 5 }).map((_, index) => (
+                <div key={index} className="flex items-start gap-3">
+                  <Skeleton className="h-9 w-9 rounded-full" />
+                  <div className="min-w-0 flex-1">
+                    <Skeleton className="h-3 w-36" />
+                    <Skeleton className="mt-2 h-3 w-24" />
+                  </div>
+                </div>
+              ))}
+            </Card>
+          ) : overviewError || !overview ? (
+            <SectionError message={overviewError ?? DASHBOARD.loadError} onRetry={() => void refresh()} />
+          ) : activityItems.length === 0 ? (
+            <EmptyState
+              icon={History}
+              title={DASHBOARD.activityEmpty}
+              description="ستظهر هنا العمليات التي يقوم بها المستخدمون."
+            />
+          ) : (
+            <Card className="divide-y divide-v2-line p-2">
+              {activityItems.map((event) => (
+                <button
+                  key={event.id}
+                  type="button"
+                  onClick={() => setActivity(event)}
+                  className="flex w-full items-start gap-3 rounded-lg p-3 text-start transition duration-150 hover:bg-v2-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v2-action/40"
+                >
+                  <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-v2-action/10 text-v2-action">
+                    <History className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-v2-ink">
+                      {auditActionLabel(event.action)}
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-v2-ink-3">
+                      {auditActorLabel(event.actor)} · {formatRelativeTime(event.occurred_at)}
+                    </span>
+                  </span>
+                  <ChevronLeft className="mt-1 h-4 w-4 shrink-0 text-v2-ink-3" aria-hidden="true" />
+                </button>
+              ))}
+            </Card>
+          )}
+        </section>
+      ) : null}
+
+      <Sheet
+        open={addOpen}
+        onOpenChange={(open) => {
+          if (!open && !addBusy) {
+            setAddOpen(false)
+          }
+        }}
+        title={DASHBOARD.addCustomer}
+        className="sm:max-w-2xl"
+      >
+        <CustomerForm
+          embedded
+          initial={null}
+          busy={addBusy}
+          error={addError}
+          onSubmit={handleCreate}
+          onCancel={() => {
+            if (!addBusy) {
+              setAddOpen(false)
+            }
+          }}
+        />
+      </Sheet>
+
+      <PwaUpdateBanner />
+
+      <Sheet
+        open={activity !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setActivity(null)
+          }
+        }}
+        title={DASHBOARD.activityDetails}
+        description={activity ? auditActionLabel(activity.action) : undefined}
+      >
+        {activity ? (
+          <div className="space-y-4">
+            <ActivityDetails event={activity} />
+            {canViewCustomers && customerIdFor(activity) ? (
+              <Button
+                fullWidth
+                onClick={() => {
+                  const customerId = customerIdFor(activity)
+                  if (customerId) {
+                    setActivity(null)
+                    navigate(`/customers/${customerId}`)
+                  }
+                }}
+              >
+                {DASHBOARD.viewCustomer}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </Sheet>
     </div>
   )
 }

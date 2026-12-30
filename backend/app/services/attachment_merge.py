@@ -14,7 +14,7 @@ from ..models.user import User
 from . import app_settings as app_settings_service
 from . import audit
 from .attachment_paths import build_stored_path, resolve_stored_path
-from .attachment_storage import unlink_file, write_stream
+from .attachment_storage import restore_file, stage_file, unlink_file, write_stream
 from .attachments import generate_public_token
 from .pdf_merge import MergeFailure, MergePart, merge_pdf_parts
 
@@ -131,8 +131,18 @@ def merge_attachments(
         source_type="merge",
         uploaded_by=actor.id,
     )
-    db.add(attachment)
+    staged_sources: list[tuple] = []
     try:
+        for source_attachment in ordered:
+            source_path = resolve_stored_path(
+                settings.attachment_root, source_attachment.stored_path
+            )
+            if source_path.exists():
+                staged_sources.append((stage_file(source_path), source_path))
+        db.add(attachment)
+        db.flush()
+        for source_attachment in ordered:
+            db.delete(source_attachment)
         db.flush()
         audit.record(
             db,
@@ -152,10 +162,14 @@ def merge_attachments(
         db.commit()
     except Exception as exc:
         db.rollback()
+        for staged_path, original in staged_sources:
+            restore_file(staged_path, original)
         unlink_file(destination)
         raise AttachmentMergeFailure(
             "storage_error",
             "تعذر حفظ ملف PDF المدمج.",
         ) from exc
+    for staged_path, _original in staged_sources:
+        unlink_file(staged_path)
     db.refresh(attachment)
     return attachment, merged.pages, unique_ids

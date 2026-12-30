@@ -29,7 +29,7 @@ const FIELD_LABELS: Record<string, string> = {
   is_active: 'الحالة',
   accent_color: 'لون التمييز',
   logo: 'الشعار',
-  house_number: 'السكن',
+  house_number: 'رقم المنزل',
   block: 'البلوك',
   notes: 'ملاحظات',
   extra_fields: 'حقول إضافية',

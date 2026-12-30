@@ -488,7 +488,7 @@ backup schedule and last success, restore drill date.
 1. On each phone, open `https://<SITE_ADDRESS>/` in Safari or Chrome and use **Add to Home Screen**.
    The app opens standalone; the local root CA must already be trusted.
 2. Sign in and set a new password. As the administrator, open **More → Branding**, choose the accent,
-   upload the office logo, save, and confirm a second device updates within 5 seconds.
+   upload the office logo, save, and confirm a second device updates after the app is focused or reloaded.
 3. The uploaded logo becomes the home-screen icon. After a later logo change, remove and re-add the app
    on each phone; the in-app logo updates immediately.
 4. The branding row, logo, and generated icons are stored in PostgreSQL and are covered by the normal
@@ -566,7 +566,7 @@ If the update fails, you can restore the `pre-update` set with `restore.ps1`.
 - [ ] Off-site copy verified on the removable drive.
 - [ ] Restore drill recorded, within 2 hours.
 - [ ] App installed on the iPhone and Android phone; home-screen icon is correct.
-- [ ] Accent and logo saved; a second session updated within 5 seconds.
+- [ ] Accent and logo saved; a second session updated after focus/reload.
 - [ ] The administrator knows to remove and re-add the app after a logo change.
 - [ ] Branding is included in the backup/restore proof.
 - [ ] Acceptance evidence rows filled with pointers.

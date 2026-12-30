@@ -8,7 +8,7 @@ describe('errorMessage', () => {
     const error = new ApiError(409, 'duplicate_house_number', 'dup', {
       existing_customer_name: 'أحمد علي',
     })
-    expect(errorMessage(error)).toBe('رقم السكن مسجل مسبقاً باسم أحمد علي.')
+    expect(errorMessage(error)).toBe('رقم المنزل مسجل مسبقاً باسم أحمد علي.')
   })
 
   it('explains forbidden access and falls back to Arabic', () => {

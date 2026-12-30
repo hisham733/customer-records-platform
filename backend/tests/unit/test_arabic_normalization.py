@@ -33,3 +33,5 @@ def test_house_query_folds_leading_zeros_like_stored_numbers():
     assert normalize_house_query("43 -- 6") == "43-6"
     assert normalize_house_query("007") == "7"
     assert normalize_house_query("A-007") == "a-7"
+    assert normalize_house_query("90- -1") == "90-1"
+    assert normalize_house_query("128- -3") == "128-3"

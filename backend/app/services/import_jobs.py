@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..database import get_session_factory
+from ..messages_ar import issue_label
 from ..models.import_issue import ImportIssue
 from ..models.import_job import ImportJob
 from ..schemas.errors import ImportAlreadyRunning, NotFound, ValidationFailure
@@ -132,6 +133,33 @@ def list_issues(
     )
     pages = math.ceil(total / page_size) if total else 0
     return items, total, pages
+
+
+def list_issue_groups(db: Session, job_id) -> list[dict]:
+    get_job(db, job_id)
+    code = func.coalesce(ImportIssue.issue_code, ImportIssue.issue_type)
+    rows = db.execute(
+        select(
+            code.label("code"),
+            ImportIssue.issue_type,
+            func.count(),
+            func.array_agg(ImportIssue.row_number),
+        )
+        .where(ImportIssue.job_id == job_id)
+        .group_by(code, ImportIssue.issue_type)
+    ).all()
+    groups = [
+        {
+            "code": group_code,
+            "issue_type": issue_type,
+            "label": issue_label(group_code),
+            "count": int(count),
+            "rows": sorted({int(row) for row in row_numbers}),
+        }
+        for group_code, issue_type, count, row_numbers in rows
+    ]
+    groups.sort(key=lambda group: (-group["count"], group["code"]))
+    return groups
 
 
 def all_issues(db: Session, job_id) -> list[ImportIssue]:

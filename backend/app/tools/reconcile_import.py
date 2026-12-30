@@ -162,7 +162,7 @@ def write_report(
         [
             "صف المصدر",
             "القيمة المدخلة",
-            "السكن",
+            "رقم المنزل",
             "البلوك",
             "الحالة",
             "الاختلاف",
@@ -192,7 +192,7 @@ def write_report(
     decision_sheet.sheet_view.rightToLeft = True
     decision_sheet.append(
         [
-            "السكن",
+            "رقم المنزل",
             "صف المصدر",
             "الاختلاف",
             "قرار المكتب",

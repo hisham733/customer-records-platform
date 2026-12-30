@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 _PUBLIC_TOKEN = re.compile(r"/f/[A-Za-z0-9_-]{10,}")
+_CUSTOMER_QUERY = re.compile(r"(/api/customers(?:/[^?\s\"]*)?)\?[^\s\"]+")
 
 
 class SensitiveLogFilter(logging.Filter):
@@ -16,6 +17,7 @@ class SensitiveLogFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         message = record.getMessage()
         redacted = _PUBLIC_TOKEN.sub("/f/[redacted]", message)
+        redacted = _CUSTOMER_QUERY.sub(r"\1?[redacted]", redacted)
         if redacted != message:
             record.msg = redacted
             record.args = ()

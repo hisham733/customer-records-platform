@@ -35,7 +35,7 @@ def list_customers(
     phone: str | None = None,
     owner: str | None = None,
     page: int = 1,
-    page_size: int = 500,
+    page_size: int = 20,
     db: Session = Depends(get_session),
     _user: User = Depends(require_permission("customers.view")),
 ):
@@ -70,7 +70,7 @@ def customers_table(
     phone: str | None = None,
     owner: str | None = None,
     page: int = 1,
-    page_size: int = 500,
+    page_size: int = 20,
     db: Session = Depends(get_session),
     _user: User = Depends(require_permission("customers.view")),
 ):
@@ -107,7 +107,7 @@ def owner_history(
     q: str | None = None,
     customer_id: uuid.UUID | None = None,
     page: int = 1,
-    page_size: int = 500,
+    page_size: int = 20,
     db: Session = Depends(get_session),
     _user: User = Depends(require_permission("customers.view")),
 ):
@@ -126,13 +126,14 @@ def owner_history(
 @router.get("/owners")
 def owner_register(
     q: str | None = None,
+    block: str | None = None,
     page: int = 1,
-    page_size: int = 500,
+    page_size: int = 20,
     db: Session = Depends(get_session),
     _user: User = Depends(require_permission("customers.view")),
 ):
     items, total, pages = owner_service.list_owner_register(
-        db, q=q, page=page, page_size=page_size
+        db, q=q, block=block, page=page, page_size=page_size
     )
     return {
         "items": items,
@@ -141,6 +142,14 @@ def owner_register(
         "total": total,
         "pages": pages,
     }
+
+
+@router.get("/blocks")
+def list_blocks(
+    db: Session = Depends(get_session),
+    _user: User = Depends(require_permission("customers.view")),
+):
+    return {"blocks": customer_service.list_blocks(db)}
 
 
 @router.get("/{customer_id}")
@@ -167,6 +176,8 @@ def create_customer(
         block=payload.block,
         phone=payload.phone,
         location=payload.location,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
         notes=payload.notes,
         extra_fields=payload.extra_fields,
         created_by=user.id,
@@ -193,6 +204,8 @@ def update_customer(
         "block",
         "phone",
         "location",
+        "latitude",
+        "longitude",
         "notes",
         "extra_fields",
     ):

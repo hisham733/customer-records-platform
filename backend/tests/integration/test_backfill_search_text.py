@@ -15,7 +15,7 @@ def test_backfill_fills_search_text_idempotently(db):
         raw_house_number="43 -- 6",
         house_number_sort_key="A000000000043-000006|43-6",
         full_name="أحمد علي",
-        block="البلوك 4",
+        block="1",
         notes="ملاحظة",
         search_text="",
         extra_fields={},
@@ -29,5 +29,5 @@ def test_backfill_fills_search_text_idempotently(db):
     assert backfill(db) == 1
     db.refresh(customer)
     assert "احمد علي" in customer.search_text
-    assert "البلوك 4" in customer.search_text
+    assert "1" in customer.search_text
     assert backfill(db) == 0

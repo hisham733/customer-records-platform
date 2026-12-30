@@ -15,6 +15,7 @@ import { NavLink, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../lib/auth'
 import { cn } from '../lib/cn'
+import { useSearchSync } from '../lib/searchSync'
 import { MORE, NAV } from '../lib/strings'
 import { Avatar } from '../v2/kit'
 import Logo from './ui/Logo'
@@ -30,6 +31,7 @@ const navItem = ({ isActive }: { isActive: boolean }) =>
 export default function Sidebar() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const { linkFor } = useSearchSync()
   const admin = user?.role === 'admin'
 
   async function signOut() {
@@ -54,19 +56,19 @@ export default function Sidebar() {
               </NavLink>
             </li>
             <li>
-              <NavLink to="/customers" className={navItem}>
+              <NavLink to={linkFor('/customers')} className={navItem}>
                 <Users className="h-4 w-4" aria-hidden="true" />
                 {NAV.customers}
               </NavLink>
             </li>
             <li>
-              <NavLink to="/table" className={navItem}>
+              <NavLink to={linkFor('/table')} className={navItem}>
                 <Table2 className="h-4 w-4" aria-hidden="true" />
                 {NAV.table}
               </NavLink>
             </li>
             <li>
-              <NavLink to="/owners" className={navItem}>
+              <NavLink to={linkFor('/owners')} className={navItem}>
                 <UserCog className="h-4 w-4" aria-hidden="true" />
                 {NAV.owners}
               </NavLink>

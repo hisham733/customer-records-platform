@@ -2,7 +2,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -11,6 +10,7 @@ import {
 
 import { fetchBranding, type Branding } from './brandingApi'
 import { rgbRaw } from './color'
+import { useConfigRefresh } from './useConfigRefresh'
 
 export const DEFAULT_BRANDING: Branding = {
   accent_color: '#0b2239',
@@ -62,7 +62,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     applyVariables(next)
   }, [])
 
-  const refresh = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
       const result = await fetchBranding(etag.current)
       if (result.etag) {
@@ -76,34 +76,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     }
   }, [applyBranding])
 
-  useEffect(() => {
-    let active = true
-    const load = () => {
-      if (active) {
-        void refresh()
-      }
-    }
-    load()
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== 'hidden') {
-        load()
-      }
-    }, 3000)
-    const onFocus = () => load()
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        load()
-      }
-    }
-    window.addEventListener('focus', onFocus)
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => {
-      active = false
-      window.clearInterval(timer)
-      window.removeEventListener('focus', onFocus)
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
-  }, [refresh])
+  const refresh = useConfigRefresh(load)
 
   const value = useMemo<BrandingContextValue>(
     () => ({ branding, applyBranding, refresh }),

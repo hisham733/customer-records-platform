@@ -57,7 +57,9 @@ class ImportIssue(Base):
     )
     row_number: Mapped[int] = mapped_column(Integer, nullable=False)
     house_number: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    block: Mapped[str | None] = mapped_column(String(100), nullable=True)
     issue_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    issue_code: Mapped[str | None] = mapped_column(String(50), nullable=True)
     value: Mapped[str | None] = mapped_column(Text, nullable=True)
     message: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(

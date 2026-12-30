@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from tests.conftest import ADMIN_PASSWORD, login, make_user, requires_db
 
 pytestmark = requires_db
@@ -166,7 +168,7 @@ def test_list_filters_by_block_house_and_owner(client, admin):
     for house, name, block in (
         ("10", "Ali Hassan", "A"),
         ("20", "Omar Saleh", "B"),
-        ("30", "Salem Nasser", "C"),
+        ("30", "Salem Nasser", "2"),
     ):
         response = client.post(
             "/api/customers",
@@ -183,16 +185,17 @@ def test_list_filters_by_block_house_and_owner(client, admin):
     assert names(house="20") == ["Omar Saleh"]
     assert names(owner="Salem") == ["Salem Nasser"]
     assert names(owner="om") == ["Omar Saleh"]
-    assert names(block="A", owner="Omar") == ["Ali Hassan", "Omar Saleh"]
+    assert names(block="B", owner="Omar") == ["Omar Saleh"]
+    assert names(block="A", owner="Omar") == []
 
 
 def test_table_sorts_by_block_then_house_without_cap(client, admin):
     admin_login(client)
     for house, name, block in (
-        ("2", "Second", "B"),
-        ("10", "Tenth", "A"),
-        ("1", "First", "A"),
-        ("5", "Third", "C"),
+        ("2", "Second", "2"),
+        ("10", "Tenth", "1"),
+        ("1", "First", "1"),
+        ("5", "Third", "3"),
     ):
         response = client.post(
             "/api/customers",
@@ -204,10 +207,10 @@ def test_table_sorts_by_block_then_house_without_cap(client, admin):
     assert body["total"] == 4
     assert "capped" not in body
     assert [(row["block"], row["canonical_house_number"]) for row in body["items"]] == [
-        ("A", "1"),
-        ("A", "10"),
-        ("B", "2"),
-        ("C", "5"),
+        ("1", "1"),
+        ("1", "10"),
+        ("2", "2"),
+        ("3", "5"),
     ]
 
 
@@ -349,7 +352,59 @@ def test_invalid_phone_is_rejected(client, admin):
         assert response.json()["code"] == "invalid_phone"
 
 
-def test_field_search_uses_or_semantics(client, admin):
+def test_coordinates_round_trip_and_validation(client, admin):
+    admin_login(client)
+    created = client.post(
+        "/api/customers",
+        json={
+            "raw_house_number": "66",
+            "full_name": "Coordinate Tester",
+            "block": "1",
+            "latitude": 24.7136,
+            "longitude": 46.6753,
+        },
+    )
+    assert created.status_code == 201
+    body = created.json()
+    assert body["latitude"] == pytest.approx(24.7136)
+    assert body["longitude"] == pytest.approx(46.6753)
+
+    listed = client.get("/api/customers", params={"house": "66"}).json()["items"][0]
+    assert listed["latitude"] == pytest.approx(24.7136)
+    assert listed["longitude"] == pytest.approx(46.6753)
+
+    patched = client.patch(
+        f"/api/customers/{body['id']}",
+        json={"latitude": 24.7, "longitude": 46.7},
+    )
+    assert patched.status_code == 200
+    assert patched.json()["latitude"] == pytest.approx(24.7)
+    assert patched.json()["longitude"] == pytest.approx(46.7)
+
+    cleared = client.patch(
+        f"/api/customers/{body['id']}",
+        json={"latitude": None, "longitude": None},
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["latitude"] is None
+    assert cleared.json()["longitude"] is None
+
+    one_only = client.patch(
+        f"/api/customers/{body['id']}",
+        json={"latitude": 24.7},
+    )
+    assert one_only.status_code == 422
+    assert one_only.json()["code"] == "validation_error"
+
+    out_of_range = client.patch(
+        f"/api/customers/{body['id']}",
+        json={"latitude": 91, "longitude": 46.7},
+    )
+    assert out_of_range.status_code == 422
+    assert out_of_range.json()["code"] == "validation_error"
+
+
+def test_field_search_uses_and_semantics(client, admin):
     admin_login(client)
     first = create_customer(client, house="71", name="Ali", block="1")
     second = create_customer(client, house="72", name="Omar", block="2")
@@ -372,4 +427,42 @@ def test_field_search_uses_or_semantics(client, admin):
     assert ids(block="1") == {first["id"]}
     assert ids(location="النهضة") == {second["id"]}
     assert ids(phone="1234") == {first["id"]}
-    assert ids(name="Ali", phone="987654321") == {first["id"], second["id"]}
+    assert ids(name="Ali", phone="1234") == {first["id"]}
+    assert ids(name="Ali", block="1") == {first["id"]}
+    assert ids(location="النهضة", block="2") == {second["id"]}
+    assert ids(name="Ali", phone="987654321") == set()
+
+
+def test_block_format_is_number_or_a_b(client, admin):
+    admin_login(client)
+    for index, block in enumerate(("1", "A", "b", "01"), start=90):
+        response = client.post(
+            "/api/customers",
+            json={
+                "raw_house_number": str(index),
+                "full_name": "Block Test",
+                "block": block,
+            },
+        )
+        assert response.status_code == 201, block
+        assert response.json()["block"] == block.strip().upper()
+
+    for index, block in enumerate(("1A", "C", "1-C", "A1"), start=80):
+        response = client.post(
+            "/api/customers",
+            json={
+                "raw_house_number": str(index),
+                "full_name": "Bad Block",
+                "block": block,
+            },
+        )
+        assert response.status_code == 422, block
+        assert response.json()["code"] == "validation_error"
+
+
+def test_blocks_endpoint_returns_sorted_distinct_values(client, admin):
+    admin_login(client)
+    for index, block in enumerate(("2", "A", "1", "b", "1"), start=70):
+        create_customer(client, house=str(index), name="Block", block=block)
+    body = client.get("/api/customers/blocks").json()
+    assert body["blocks"] == ["1", "2", "A", "B"]

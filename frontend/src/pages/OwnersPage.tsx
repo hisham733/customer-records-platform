@@ -1,7 +1,8 @@
 import { Search } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 
+import BlockCombobox from '../components/BlockCombobox'
 import HouseNumber from '../components/HouseNumber'
 import { inputClass } from '../components/ui/Field'
 import { useCan } from '../lib/auth'
@@ -15,19 +16,29 @@ import {
 import { useDialog } from '../lib/dialog'
 import { errorMessage } from '../lib/errorMessages'
 import { formatDateTime, formatNumber } from '../lib/format'
+import { useOwnerSearch } from '../lib/searchSync'
 import { OWNERS, pageLabel } from '../lib/strings'
 import { useDebouncedValue } from '../lib/useDebouncedValue'
 import { Badge, Button, Card, EmptyState, Skeleton } from '../v2/kit'
 
-const EMPTY: OwnerRegisterPage = { items: [], page: 1, page_size: 50, total: 0, pages: 0 }
+const EMPTY: OwnerRegisterPage = { items: [], page: 1, page_size: 20, total: 0, pages: 0 }
 
 export default function OwnersPage() {
   const can = useCan()
   const { confirm, toast } = useDialog()
-  const [searchParams] = useSearchParams()
-  const [query, setQuery] = useState(searchParams.get('q') ?? '')
+  const location = useLocation()
+  const {
+    name: query,
+    block: blockFilter,
+    page,
+    size: pageSize,
+    updateName,
+    updateBlock,
+    setPage,
+    setSize,
+  } = useOwnerSearch()
   const debouncedQuery = useDebouncedValue(query.trim(), 250)
-  const [page, setPage] = useState(1)
+  const debouncedBlock = useDebouncedValue(blockFilter.trim(), 250)
   const [data, setData] = useState<OwnerRegisterPage>(EMPTY)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -35,17 +46,15 @@ export default function OwnersPage() {
 
   const canEdit = can('customers.edit')
 
-  useEffect(() => {
-    setPage(1)
-  }, [debouncedQuery])
-
   const load = useCallback(
     async (signal?: AbortSignal) => {
       setLoading(true)
       try {
         const result = await listOwnerRegister({
           q: debouncedQuery,
+          block: debouncedBlock,
           page,
+          pageSize,
           signal,
         })
         setData(result)
@@ -57,7 +66,7 @@ export default function OwnersPage() {
         if (!signal?.aborted) setLoading(false)
       }
     },
-    [debouncedQuery, page],
+    [debouncedQuery, debouncedBlock, page, pageSize],
   )
 
   useEffect(() => {
@@ -70,7 +79,7 @@ export default function OwnersPage() {
     if (owner.is_current) return
     const ok = await confirm({
       title: OWNERS.restoreTitle,
-      description: `تعيين «${owner.name}» مالكاً للسكن ${item.house_number}؟ سيُسجَّل التغيير في السجل.`,
+      description: `تعيين «${owner.name}» مالكاً لرقم المنزل ${item.house_number}؟ سيُسجَّل التغيير في السجل.`,
       confirmLabel: OWNERS.restore,
     })
     if (!ok) return
@@ -123,17 +132,25 @@ export default function OwnersPage() {
         <p className="text-sm text-v2-ink-2">{OWNERS.subtitle}</p>
       </header>
 
-      <div className="relative max-w-md">
-        <Search
-          className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-v2-ink-3"
-          aria-hidden="true"
-        />
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={OWNERS.searchPlaceholder}
-          aria-label={OWNERS.searchPlaceholder}
-          className={`${inputClass} ps-9`}
+      <div className="grid max-w-2xl gap-2 sm:grid-cols-2">
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-v2-ink-3"
+            aria-hidden="true"
+          />
+          <input
+            value={query}
+            onChange={(event) => updateName(event.target.value)}
+            placeholder={OWNERS.searchPlaceholder}
+            aria-label={OWNERS.searchPlaceholder}
+            className={`${inputClass} ps-9`}
+          />
+        </div>
+        <BlockCombobox
+          value={blockFilter}
+          onChange={(value) => updateBlock(value)}
+          placeholder="تصفية بالبلوك"
+          ariaLabel="تصفية بالبلوك"
         />
       </div>
 
@@ -165,7 +182,7 @@ export default function OwnersPage() {
               <table className="w-full min-w-[760px] border-collapse text-sm">
                 <thead className="bg-v2-card/95">
                   <tr className="border-b border-v2-line text-[11px] text-v2-ink-3">
-                    <th className="px-4 py-2.5 text-start font-semibold">السكن</th>
+                    <th className="px-4 py-2.5 text-start font-semibold">رقم المنزل</th>
                     <th className="px-4 py-2.5 text-start font-semibold">البلوك</th>
                     <th className="px-4 py-2.5 text-start font-semibold">المالك الحالي</th>
                     <th className="px-4 py-2.5 text-start font-semibold">{OWNERS.allOwners}</th>
@@ -177,7 +194,11 @@ export default function OwnersPage() {
                   {data.items.map((item) => (
                     <tr key={item.customer_id} className="border-b border-v2-line/70 last:border-0">
                       <td className="px-4 py-3 text-start font-mono text-sm font-semibold">
-                        <Link className="text-v2-action hover:underline" to={`/customers/${item.customer_id}`}>
+                        <Link
+                          className="text-v2-action hover:underline"
+                          to={`/customers/${item.customer_id}`}
+                          state={{ from: location.pathname + location.search }}
+                        >
                           <HouseNumber value={item.house_number} />
                         </Link>
                       </td>
@@ -223,16 +244,29 @@ export default function OwnersPage() {
             ))}
           </div>
 
-          <div className="flex items-center justify-between text-xs text-v2-ink-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-v2-ink-3">
             <span>
               {pageLabel(data.page, Math.max(data.pages, 1))} · {formatNumber(data.total)} سجل
             </span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2">
+                لكل صفحة
+                <select
+                  value={pageSize}
+                  onChange={(event) => setSize(Number(event.target.value))}
+                  className="rounded-lg border border-v2-line bg-v2-card px-2 py-1 text-xs text-v2-ink-2"
+                >
+                  <option value={20}>20</option>
+                  <option value={100}>100</option>
+                  <option value={500}>500</option>
+                </select>
+              </label>
+              <div className="flex gap-2">
               <Button
                 variant="ghost"
                 size="sm"
                 disabled={data.page <= 1}
-                onClick={() => setPage((current) => current - 1)}
+                onClick={() => setPage(page - 1)}
               >
                 السابق
               </Button>
@@ -240,10 +274,11 @@ export default function OwnersPage() {
                 variant="ghost"
                 size="sm"
                 disabled={data.page >= data.pages}
-                onClick={() => setPage((current) => current + 1)}
+                onClick={() => setPage(page + 1)}
               >
                 التالي
               </Button>
+              </div>
             </div>
           </div>
         </>

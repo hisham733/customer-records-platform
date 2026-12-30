@@ -60,7 +60,7 @@ def merge_customer(
     }
     if confirmation.strip() not in expected:
         raise ValidationFailure(
-            "البلوك أو رقم سكن المصدر غير مطابق للتأكيد.",
+            "البلوك أو رقم منزل المصدر غير مطابق للتأكيد.",
             [{"code": "confirmation_mismatch", "field": "confirmation"}],
         )
 

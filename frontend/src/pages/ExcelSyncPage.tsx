@@ -1,7 +1,7 @@
 import { Download, Upload } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import ExportButton from '../components/ExportButton'
+import ExportActions from '../components/ExportActions'
 import ImportIssueList from '../components/ImportIssueList'
 import ImportJobTable from '../components/ImportJobTable'
 import Button from '../components/ui/Button'
@@ -12,11 +12,13 @@ import { errorMessage } from '../lib/errorMessages'
 import {
   downloadReport,
   getJob,
+  listIssueGroups,
   listIssues,
   listJobs,
   uploadImport,
   type ImportIssue,
   type ImportJob,
+  type IssueGroup,
 } from '../lib/excel'
 import { formatDateTime } from '../lib/format'
 import { importStatusLabel } from '../lib/strings'
@@ -34,6 +36,7 @@ export default function ExcelSyncPage() {
   const [jobs, setJobs] = useState<ImportJob[]>([])
   const [selected, setSelected] = useState<ImportJob | null>(null)
   const [issues, setIssues] = useState<ImportIssue[]>([])
+  const [issueGroups, setIssueGroups] = useState<IssueGroup[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const selectedId = useRef<string | null>(null)
@@ -48,6 +51,7 @@ export default function ExcelSyncPage() {
         selectedId.current = fresh.id
         setSelected(fresh)
         setIssues((await listIssues(current)).items)
+        setIssueGroups(await listIssueGroups(current))
       }
     } catch (caught) {
       setError(errorMessage(caught, 'تعذر تحميل عمليات الاستيراد.'))
@@ -66,6 +70,7 @@ export default function ExcelSyncPage() {
     setError(null)
     try {
       setIssues((await listIssues(job.id)).items)
+      setIssueGroups(await listIssueGroups(job.id))
     } catch (caught) {
       setError(errorMessage(caught, 'تعذر تحميل المشكلات.'))
     }
@@ -123,11 +128,11 @@ export default function ExcelSyncPage() {
             <h2 className="font-semibold text-v2-ink">التصدير</h2>
           </div>
           <p className="mt-1 text-sm text-v2-ink-2">
-            ورقة للعملاء وورقة للمستندات مع روابط مباشرة.
+            ورقة للعملاء وورقة للمستندات مع روابط مباشرة، أو السجل العام بالتنسيق المطلوب.
           </p>
           {can('excel.export') ? (
             <div className="mt-3">
-              <ExportButton />
+              <ExportActions />
             </div>
           ) : (
             <p className="mt-3 text-sm text-v2-ink-3">
@@ -216,7 +221,7 @@ export default function ExcelSyncPage() {
               {selected.filename} — {importStatusLabel(selected.status)}
               {selected.error_message ? `: ${selected.error_message}` : ''}
             </p>
-            <ImportIssueList issues={issues} />
+            <ImportIssueList issues={issues} groups={issueGroups} />
           </Card>
         ) : null}
       </section>

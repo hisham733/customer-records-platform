@@ -30,6 +30,37 @@ def test_public_tokens_are_redacted_from_access_logs():
     assert "/f/[redacted]" in rendered
 
 
+def test_customer_search_queries_are_redacted_from_access_logs():
+    filt = SensitiveLogFilter()
+    record = _record(
+        '%s - "%s %s HTTP/%s" %d',
+        (
+            "127.0.0.1",
+            "GET",
+            "/api/customers?name=Ali&phone=0123456789",
+            "1.1",
+            200,
+        ),
+    )
+    filt.filter(record)
+    rendered = record.getMessage()
+    assert "Ali" not in rendered
+    assert "0123456789" not in rendered
+    assert "/api/customers?[redacted]" in rendered
+
+
+def test_customer_table_query_is_redacted():
+    filt = SensitiveLogFilter()
+    record = _record(
+        '%s - "%s %s HTTP/%s" %d',
+        ("127.0.0.1", "GET", "/api/customers/table?house=41-1", "1.1", 200),
+    )
+    filt.filter(record)
+    rendered = record.getMessage()
+    assert "41-1" not in rendered
+    assert "/api/customers/table?[redacted]" in rendered
+
+
 def test_ordinary_paths_are_unchanged():
     filt = SensitiveLogFilter()
     record = _record('%s - "%s %s" %d', ("127.0.0.1", "GET", "/api/customers", 200))

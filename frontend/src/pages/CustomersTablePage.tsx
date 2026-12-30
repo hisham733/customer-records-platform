@@ -1,26 +1,32 @@
 import { Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 
+import BlockCombobox from '../components/BlockCombobox'
 import HouseNumber from '../components/HouseNumber'
 import Button from '../components/ui/Button'
 import { inputClass } from '../components/ui/Field'
 import { fetchCustomersTable, type CustomerTableData } from '../lib/customers'
 import { errorMessage } from '../lib/errorMessages'
 import { formatNumber } from '../lib/format'
+import { useCustomerSearch } from '../lib/searchSync'
 import { COMMON, FIELDS, TABLE_VIEW, pageLabel } from '../lib/strings'
 import { useDebouncedValue } from '../lib/useDebouncedValue'
 import { Card, EmptyState, Skeleton } from '../v2/kit'
 
-const PAGE_SIZE = 500
-
 export default function CustomersTablePage() {
-  const [page, setPage] = useState(1)
-  const [nameFilter, setNameFilter] = useState('')
-  const [blockFilter, setBlockFilter] = useState('')
-  const [houseFilter, setHouseFilter] = useState('')
-  const [locationFilter, setLocationFilter] = useState('')
-  const [phoneFilter, setPhoneFilter] = useState('')
+  const location = useLocation()
+  const {
+    filters,
+    page,
+    size: pageSize,
+    setFilter,
+    clearFilters,
+    setPage,
+    setSize,
+  } = useCustomerSearch()
+  const { name: nameFilter, block: blockFilter, house: houseFilter } = filters
+  const { location: locationFilter, phone: phoneFilter } = filters
   const debouncedName = useDebouncedValue(nameFilter.trim(), 250)
   const debouncedBlock = useDebouncedValue(blockFilter.trim(), 250)
   const debouncedHouse = useDebouncedValue(houseFilter.trim(), 250)
@@ -40,7 +46,7 @@ export default function CustomersTablePage() {
       location: debouncedLocation,
       phone: debouncedPhone,
       page,
-      pageSize: PAGE_SIZE,
+      pageSize,
       signal: controller.signal,
     })
       .then((result) => {
@@ -55,7 +61,7 @@ export default function CustomersTablePage() {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [debouncedName, debouncedBlock, debouncedHouse, debouncedLocation, debouncedPhone, page])
+  }, [debouncedName, debouncedBlock, debouncedHouse, debouncedLocation, debouncedPhone, page, pageSize])
 
   return (
     <div className="space-y-4">
@@ -67,33 +73,22 @@ export default function CustomersTablePage() {
       <div className="space-y-2">
         <input
           value={nameFilter}
-          onChange={(event) => {
-            setNameFilter(event.target.value)
-            setPage(1)
-          }}
+          onChange={(event) => setFilter('name', event.target.value)}
           placeholder={FIELDS.name}
           aria-label={`${TABLE_VIEW.title} · ${FIELDS.name}`}
           className={inputClass}
           autoComplete="off"
         />
         <div className="grid grid-cols-2 gap-2">
-          <input
+          <BlockCombobox
             value={blockFilter}
-            onChange={(event) => {
-            setBlockFilter(event.target.value)
-            setPage(1)
-          }}
+            onChange={(value) => setFilter('block', value)}
             placeholder={FIELDS.block}
-            aria-label={`${TABLE_VIEW.title} · ${FIELDS.block}`}
-            className={inputClass}
-            autoComplete="off"
+            ariaLabel={`${TABLE_VIEW.title} · ${FIELDS.block}`}
           />
           <input
             value={houseFilter}
-            onChange={(event) => {
-            setHouseFilter(event.target.value)
-            setPage(1)
-          }}
+            onChange={(event) => setFilter('house', event.target.value)}
             placeholder={FIELDS.housing}
             aria-label={`${TABLE_VIEW.title} · ${FIELDS.housing}`}
             className={inputClass}
@@ -101,10 +96,7 @@ export default function CustomersTablePage() {
           />
           <input
             value={locationFilter}
-            onChange={(event) => {
-              setLocationFilter(event.target.value)
-              setPage(1)
-            }}
+            onChange={(event) => setFilter('location', event.target.value)}
             placeholder={FIELDS.location}
             aria-label={`${TABLE_VIEW.title} · ${FIELDS.location}`}
             className={inputClass}
@@ -112,10 +104,7 @@ export default function CustomersTablePage() {
           />
           <input
             value={phoneFilter}
-            onChange={(event) => {
-              setPhoneFilter(event.target.value)
-              setPage(1)
-            }}
+            onChange={(event) => setFilter('phone', event.target.value)}
             placeholder={FIELDS.phone}
             aria-label={`${TABLE_VIEW.title} · ${FIELDS.phone}`}
             className={inputClass}
@@ -126,14 +115,7 @@ export default function CustomersTablePage() {
       {nameFilter || blockFilter || houseFilter || locationFilter || phoneFilter ? (
         <button
           type="button"
-          onClick={() => {
-            setNameFilter('')
-            setBlockFilter('')
-            setHouseFilter('')
-            setLocationFilter('')
-            setPhoneFilter('')
-            setPage(1)
-          }}
+          onClick={clearFilters}
           className="text-xs font-semibold text-v2-action hover:underline"
         >
           {COMMON.clearFilters}
@@ -186,12 +168,20 @@ export default function CustomersTablePage() {
                     >
                       <td className="px-3 py-2.5 text-v2-ink-2">{row.block ?? ''}</td>
                       <td className="px-3 py-2.5 text-start font-mono font-semibold">
-                        <Link className="text-v2-action hover:underline" to={`/customers/${row.id}`}>
+                        <Link
+                          className="text-v2-action hover:underline"
+                          to={`/customers/${row.id}`}
+                          state={{ from: location.pathname + location.search }}
+                        >
                           <HouseNumber value={row.canonical_house_number} />
                         </Link>
                       </td>
                       <td className="px-3 py-2.5">
-                        <Link className="font-medium text-v2-ink hover:text-v2-action" to={`/customers/${row.id}`}>
+                        <Link
+                          className="font-medium text-v2-ink hover:text-v2-action"
+                          to={`/customers/${row.id}`}
+                          state={{ from: location.pathname + location.search }}
+                        >
                           {row.full_name}
                         </Link>
                       </td>
@@ -223,12 +213,25 @@ export default function CustomersTablePage() {
               {pageLabel(data.page, Math.max(data.pages, 1))} · {formatNumber(data.total)} سجل ·
               عرض فقط
             </span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2">
+                لكل صفحة
+                <select
+                  value={pageSize}
+                  onChange={(event) => setSize(Number(event.target.value))}
+                  className="rounded-lg border border-v2-line bg-v2-card px-2 py-1 text-xs text-v2-ink-2"
+                >
+                  <option value={20}>20</option>
+                  <option value={100}>100</option>
+                  <option value={500}>500</option>
+                </select>
+              </label>
+              <div className="flex gap-2">
               <Button
                 variant="ghost"
                 size="sm"
                 disabled={loading || data.page <= 1}
-                onClick={() => setPage((current) => current - 1)}
+                onClick={() => setPage(page - 1)}
               >
                 السابق
               </Button>
@@ -236,10 +239,11 @@ export default function CustomersTablePage() {
                 variant="ghost"
                 size="sm"
                 disabled={loading || data.page >= data.pages}
-                onClick={() => setPage((current) => current + 1)}
+                onClick={() => setPage(page + 1)}
               >
                 التالي
               </Button>
+              </div>
             </div>
           </div>
         </>

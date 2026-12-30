@@ -5,7 +5,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -40,10 +40,10 @@ from .house_number import InvalidHouseNumber, house_number_sort_key, validate_ho
 from .phone import InvalidPhone as PhoneValueError
 from .phone import normalize_phone
 
-DEFAULT_PAGE_SIZE = 500
-MAX_PAGE_SIZE = 1000
-TABLE_DEFAULT_PAGE_SIZE = 500
-TABLE_MAX_PAGE_SIZE = 1000
+DEFAULT_PAGE_SIZE = 20
+MAX_PAGE_SIZE = 500
+TABLE_DEFAULT_PAGE_SIZE = 20
+TABLE_MAX_PAGE_SIZE = 500
 _UNSET = object()
 
 
@@ -109,6 +109,35 @@ def _clean_location(value: Any) -> str:
     return text
 
 
+def _clean_coordinates(latitude: Any, longitude: Any) -> tuple[float | None, float | None]:
+    if latitude is None and longitude is None:
+        return None, None
+    if latitude is None or longitude is None:
+        raise ValidationFailure(
+            "latitude and longitude must be provided together",
+            [{"loc": ["body", "latitude"], "msg": "requires longitude"}],
+        )
+    try:
+        cleaned_latitude = float(latitude)
+        cleaned_longitude = float(longitude)
+    except (TypeError, ValueError) as exc:
+        raise ValidationFailure(
+            "latitude and longitude must be numbers",
+            [{"loc": ["body", "latitude"], "msg": "must be a number"}],
+        ) from exc
+    if not math.isfinite(cleaned_latitude) or not -90 <= cleaned_latitude <= 90:
+        raise ValidationFailure(
+            "latitude must be between -90 and 90",
+            [{"loc": ["body", "latitude"], "msg": "out of range"}],
+        )
+    if not math.isfinite(cleaned_longitude) or not -180 <= cleaned_longitude <= 180:
+        raise ValidationFailure(
+            "longitude must be between -180 and 180",
+            [{"loc": ["body", "longitude"], "msg": "out of range"}],
+        )
+    return cleaned_latitude, cleaned_longitude
+
+
 def _merge_extra_fields(existing: Any, patch: Any) -> dict:
     merged = dict(existing or {})
     for key, value in (patch or {}).items():
@@ -141,6 +170,8 @@ def create_customer(
     block: str,
     phone: str | None = None,
     location: str | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
     notes: str | None = None,
     extra_fields: dict[str, Any] | None = None,
     created_by: uuid.UUID | None = None,
@@ -172,6 +203,7 @@ def create_customer(
     final_location = _clean_location(
         location if location is not None else extra_location
     )
+    final_latitude, final_longitude = _clean_coordinates(latitude, longitude)
 
     customer = Customer(
         canonical_house_number=canonical,
@@ -182,6 +214,8 @@ def create_customer(
         block_sort_key=make_block_sort_key(cleaned_block),
         phone=final_phone,
         location=final_location,
+        latitude=final_latitude,
+        longitude=final_longitude,
         notes=notes,
         search_text=build_customer_search_text(
             full_name=cleaned_name,
@@ -236,6 +270,8 @@ def update_customer(
     block: Any = _UNSET,
     phone: Any = _UNSET,
     location: Any = _UNSET,
+    latitude: Any = _UNSET,
+    longitude: Any = _UNSET,
     notes: Any = _UNSET,
     extra_fields: Any = _UNSET,
     audit_actor=None,
@@ -319,6 +355,20 @@ def update_customer(
     elif extra_location is not None:
         customer.location = _clean_location(extra_location)
         changed.append("location")
+
+    if latitude is not _UNSET or longitude is not _UNSET:
+        next_latitude = customer.latitude if latitude is _UNSET else latitude
+        next_longitude = customer.longitude if longitude is _UNSET else longitude
+        cleaned_latitude, cleaned_longitude = _clean_coordinates(
+            next_latitude, next_longitude
+        )
+        if (cleaned_latitude, cleaned_longitude) != (
+            customer.latitude,
+            customer.longitude,
+        ):
+            customer.latitude = cleaned_latitude
+            customer.longitude = cleaned_longitude
+            changed.append("coordinates")
 
     customer.search_text = build_customer_search_text(
         full_name=customer.full_name,
@@ -493,8 +543,8 @@ def customers_table(
         name=name, block=block, house=house, location=location, phone=phone, owner=owner
     )
     if filters:
-        statement = statement.where(or_(*filters))
-        count_statement = count_statement.where(or_(*filters))
+        statement = statement.where(and_(*filters))
+        count_statement = count_statement.where(and_(*filters))
     if q and q.strip():
         conditions = _search_conditions(q)
         if conditions:
@@ -542,6 +592,15 @@ def _search_conditions(q: str) -> list:
     return conditions
 
 
+def list_blocks(db: Session) -> list[str]:
+    rows = db.execute(
+        select(Customer.block, Customer.block_sort_key)
+        .distinct()
+        .order_by(Customer.block_sort_key)
+    ).all()
+    return [block for block, _sort_key in rows]
+
+
 def list_customers(
     db: Session,
     *,
@@ -568,7 +627,7 @@ def list_customers(
         name=name, block=block, house=house, location=location, phone=phone, owner=owner
     )
     if filters:
-        statement = statement.where(or_(*filters))
+        statement = statement.where(and_(*filters))
     if q and q.strip():
         conditions = _search_conditions(q)
         if conditions:

@@ -2,6 +2,7 @@ import {
   Building2,
   ChevronRight,
   Clock,
+  ExternalLink,
   GitMerge,
   History,
   MapPin,
@@ -13,7 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import AttachmentList from '../components/AttachmentList'
 import CustomerMergeDialog from '../components/CustomerMergeDialog'
@@ -32,12 +33,14 @@ import {
   type CustomerCreatePayload,
   type OwnerHistoryPage,
 } from '../lib/customers'
-import { MERGING_ENABLED } from '../lib/features'
+import { CUSTOMER_MERGING_ENABLED } from '../lib/features'
 import { inputClass } from '../components/ui/Field'
 import { useDialog } from '../lib/dialog'
 import { errorMessage } from '../lib/errorMessages'
 import { formatDate, formatDateTime, formatNumber } from '../lib/format'
-import { FIELDS, OWNERS } from '../lib/strings'
+import { formatCoordinates } from '../lib/geo'
+import MapLink from '../components/MapLink'
+import { FIELDS, OWNERS, UNKNOWN_OWNER_NAME } from '../lib/strings'
 import {
   Avatar,
   Badge,
@@ -65,7 +68,13 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 export default function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
+  const fromState = (location.state as { from?: unknown } | null)?.from
+  const backTo =
+    typeof fromState === 'string' && fromState.startsWith('/') && !fromState.startsWith('//')
+      ? fromState
+      : '/customers'
   const can = useCan()
   const { confirm, toast } = useDialog()
   const [customer, setCustomer] = useState<Customer | null>(null)
@@ -87,7 +96,7 @@ export default function CustomerDetailPage() {
 
   const canUpload = can('attachments.upload')
   const canViewDocs = can('attachments.view')
-  const canMerge = MERGING_ENABLED && can('customers.merge')
+  const canMerge = CUSTOMER_MERGING_ENABLED && can('customers.merge')
   const canAudit = can('audit.view')
   const scanRequested = searchParams.get('scan') === '1'
   const mergeSource = searchParams.get('mergeSource')
@@ -229,7 +238,7 @@ export default function CustomerDetailPage() {
     setError(null)
     try {
       await deleteCustomer(customer.id)
-      navigate('/customers')
+      navigate(backTo)
     } catch (caught) {
       setError(errorMessage(caught, 'تعذر حذف العميل.'))
       setBusy(false)
@@ -245,7 +254,10 @@ export default function CustomerDetailPage() {
         >
           {error}
         </p>
-        <Link className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-v2-action" to="/customers">
+        <Link
+          className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-v2-action"
+          to={backTo}
+        >
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
           العودة إلى العملاء
         </Link>
@@ -268,7 +280,7 @@ export default function CustomerDetailPage() {
     <div className="space-y-4">
       <Link
         className="inline-flex items-center gap-1 text-sm font-semibold text-v2-ink-2 hover:text-v2-action"
-        to="/customers"
+        to={backTo}
       >
         <ChevronRight className="h-4 w-4" aria-hidden="true" />
         العودة إلى العملاء
@@ -306,6 +318,16 @@ export default function CustomerDetailPage() {
                     {FIELDS.location}: {customer.location}
                   </span>
                 ) : null}
+                {customer.latitude != null && customer.longitude != null ? (
+                  <MapLink
+                    latitude={customer.latitude}
+                    longitude={customer.longitude}
+                    className="inline-flex items-center gap-1.5 text-v2-action hover:underline"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    الإحداثيات: <span dir="ltr">{formatCoordinates(customer.latitude, customer.longitude)}</span>
+                  </MapLink>
+                ) : null}
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                   آخر تحديث: {formatDateTime(customer.updated_at)}
@@ -320,6 +342,16 @@ export default function CustomerDetailPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {customer.latitude != null && customer.longitude != null ? (
+              <MapLink
+                latitude={customer.latitude}
+                longitude={customer.longitude}
+                className="inline-flex min-h-[36px] items-center gap-2 rounded-[10px] border border-v2-line bg-v2-card px-3 text-xs font-semibold text-v2-ink transition duration-150 hover:bg-v2-muted"
+              >
+                <MapPin className="h-4 w-4" aria-hidden="true" />
+                فتح الموقع
+              </MapLink>
+            ) : null}
             {can('customers.edit') ? (
               <>
                 <Button
@@ -340,18 +372,20 @@ export default function CustomerDetailPage() {
                   )}
                   {editing ? 'إغلاق التعديل' : 'تعديل'}
                 </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setOwnerName(customer.full_name)
-                    setOwnerError(null)
-                    setOwnerOpen(true)
-                  }}
-                >
-                  <UserCog className="h-4 w-4" aria-hidden="true" />
-                  {OWNERS.changeOwner}
-                </Button>
+                {customer.full_name.trim() !== UNKNOWN_OWNER_NAME ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setOwnerName(customer.full_name)
+                      setOwnerError(null)
+                      setOwnerOpen(true)
+                    }}
+                  >
+                    <UserCog className="h-4 w-4" aria-hidden="true" />
+                    {OWNERS.changeOwner}
+                  </Button>
+                ) : null}
               </>
             ) : null}
             {canMerge ? (
@@ -601,7 +635,7 @@ export default function CustomerDetailPage() {
         </Suspense>
       ) : null}
 
-      {MERGING_ENABLED ? (
+      {CUSTOMER_MERGING_ENABLED ? (
         <CustomerMergeDialog
           target={customer}
           open={mergeOpen}

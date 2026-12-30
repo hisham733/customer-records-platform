@@ -114,6 +114,67 @@ describe('customer detail attachment gating', () => {
     expect(screen.queryByText('Rent receipt')).not.toBeInTheDocument()
     expect(mockedList).not.toHaveBeenCalled()
   })
+
+  it('hides change owner while the imported name is غير معروف', async () => {
+    permissions.add('customers.view')
+    permissions.add('customers.edit')
+    mockedCustomer.mockResolvedValue({
+      id: 'c1',
+      canonical_house_number: '41',
+      raw_house_number: '41',
+      house_number_sort_key: 'A000000000041-000000|41',
+      full_name: 'غير معروف',
+      notes: null,
+      extra_fields: {},
+      created_by: null,
+      created_at: '',
+      updated_at: '',
+    })
+    mockedList.mockResolvedValue([])
+
+    render(
+      <MemoryRouter initialEntries={['/customers/c1']}>
+        <Routes>
+          <Route path="/customers/:id" element={<CustomerDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'غير معروف' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'تعديل' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'تغيير المالك' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows change owner for a real customer name', async () => {
+    permissions.add('customers.view')
+    permissions.add('customers.edit')
+    mockedCustomer.mockResolvedValue({
+      id: 'c1',
+      canonical_house_number: '41',
+      raw_house_number: '41',
+      house_number_sort_key: 'A000000000041-000000|41',
+      full_name: 'Ali',
+      notes: null,
+      extra_fields: {},
+      created_by: null,
+      created_at: '',
+      updated_at: '',
+    })
+    mockedList.mockResolvedValue([])
+
+    render(
+      <MemoryRouter initialEntries={['/customers/c1']}>
+        <Routes>
+          <Route path="/customers/:id" element={<CustomerDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Ali' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'تغيير المالك' })).toBeInTheDocument()
+  })
 })
 
 describe('sharing through the system sheet', () => {

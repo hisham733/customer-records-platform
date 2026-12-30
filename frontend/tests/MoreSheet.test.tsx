@@ -26,10 +26,11 @@ vi.mock('../src/lib/auth', () => ({
     logout: vi.fn(),
     refresh: vi.fn(),
   }),
+  useCan: () => () => true,
 }))
 
 describe('MoreSheet', () => {
-  it('shows the records tabs under More with the Arabic actions', () => {
+  it('shows the grouped Arabic actions under More', () => {
     const onClose = vi.fn()
     render(
       <MemoryRouter>
@@ -38,7 +39,24 @@ describe('MoreSheet', () => {
     )
 
     const dialog = screen.getByRole('dialog', { name: 'المزيد' })
-    for (const label of ['الملاك', 'جدول العملاء', 'الإعدادات', 'النشاط', 'جودة البيانات', 'النسخ الاحتياطي', 'تغيير كلمة المرور', 'المستخدمون', 'المظهر', 'تسجيل الخروج']) {
+    for (const label of [
+      'السجلات',
+      'إضافة عميل',
+      'مسح مستند',
+      'الأدوات والبيانات',
+      'إكسل',
+      'جودة البيانات',
+      'النشاط',
+      'النسخ الاحتياطي',
+      'الإدارة',
+      'المستخدمون',
+      'الإعدادات',
+      'المظهر',
+      'الحساب والنظام',
+      'تغيير كلمة المرور',
+      'الحالة',
+      'تسجيل الخروج',
+    ]) {
       expect(within(dialog).getByText(label)).toBeInTheDocument()
     }
 

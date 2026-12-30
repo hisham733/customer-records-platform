@@ -21,6 +21,9 @@ from app.services.house_number import (
         ("43 -6", "43-6"),
         ("44--6", "44-6"),
         ("44---6", "44-6"),
+        ("90- -1", "90-1"),
+        ("128- -3", "128-3"),
+        ("4 - - 1", "4-1"),
         ("  41  ", "41"),
         ("41\t-\t2", "41-2"),
         ("A-1", "A-1"),
@@ -42,6 +45,8 @@ def test_normalization_table(raw, canonical):
 def test_validation_accepts_numeric_values():
     assert validate_house_number("43 -- 6") == "43-6"
     assert validate_house_number("043-06") == "43-6"
+    assert validate_house_number("90- -1") == "90-1"
+    assert validate_house_number("128- -3") == "128-3"
 
 
 @pytest.mark.parametrize("raw", ["A-1", "04A", "43A", "43-6/A", "٤٣-٦"])

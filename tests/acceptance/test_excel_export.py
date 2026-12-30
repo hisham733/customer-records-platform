@@ -16,7 +16,7 @@ PDF = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\
 def test_export_contains_links_that_open_without_a_session():
     require_stack()
     admin = login_admin()
-    house = f"E{uuid.uuid4().hex[:6]}"
+    house = str(800000 + uuid.uuid4().int % 100000)
     customer = admin.post(
         "/api/customers", {"raw_house_number": house, "full_name": "Export Tester", "block": "1"}
     )[1]

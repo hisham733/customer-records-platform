@@ -39,17 +39,27 @@ describe('AppShell mobile navigation', () => {
 
     const navs = screen.getAllByRole('navigation', { name: 'التنقل الرئيسي' })
     const bottom = navs[navs.length - 1]
-    for (const label of ['الرئيسية', 'العملاء', 'مسح', 'إكسل', 'المزيد']) {
+    for (const label of ['الرئيسية', 'الملاك', 'العملاء', 'جدول العملاء', 'المزيد']) {
       expect(within(bottom).getByText(label)).toBeInTheDocument()
     }
 
     fireEvent.click(within(bottom).getByText('المزيد'))
     const dialog = screen.getByRole('dialog', { name: 'المزيد' })
-    expect(within(dialog).getByText('تغيير كلمة المرور')).toBeInTheDocument()
-    expect(within(dialog).getByText('المستخدمون')).toBeInTheDocument()
-    expect(within(dialog).getByText('المظهر')).toBeInTheDocument()
-    expect(within(dialog).getByText('تسجيل الخروج')).toBeInTheDocument()
-    expect(within(dialog).getByText('الملاك')).toBeInTheDocument()
-    expect(within(dialog).getByText('جدول العملاء')).toBeInTheDocument()
+    for (const label of [
+      'إضافة عميل',
+      'مسح مستند',
+      'إكسل',
+      'جودة البيانات',
+      'النشاط',
+      'النسخ الاحتياطي',
+      'المستخدمون',
+      'الإعدادات',
+      'المظهر',
+      'تغيير كلمة المرور',
+      'الحالة',
+      'تسجيل الخروج',
+    ]) {
+      expect(within(dialog).getByText(label)).toBeInTheDocument()
+    }
   })
 })

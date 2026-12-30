@@ -16,7 +16,7 @@ def test_scan_upload_is_recorded_as_camera_scan():
     admin = login_admin()
     status, customer = admin.post(
         "/api/customers",
-        {"raw_house_number": f"S{uuid.uuid4().hex[:6]}", "full_name": "Acceptance Scan", "block": "1"},
+        {"raw_house_number": str(700000 + uuid.uuid4().int % 100000), "full_name": "Acceptance Scan", "block": "1"},
     )
     assert status == 201, customer
 

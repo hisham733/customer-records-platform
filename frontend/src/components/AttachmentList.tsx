@@ -28,7 +28,7 @@ import {
 import { useCan } from '../lib/auth'
 import { cn } from '../lib/cn'
 import { useDialog } from '../lib/dialog'
-import { MERGING_ENABLED } from '../lib/features'
+import { ATTACHMENT_MERGING_ENABLED } from '../lib/features'
 import { errorMessage } from '../lib/errorMessages'
 import { formatBytes, formatDateTime } from '../lib/format'
 import { mergeAttachments } from '../lib/merge'
@@ -269,10 +269,11 @@ export default function AttachmentList({
   const [filter, setFilter] = useState<'all' | 'pdf' | 'image' | 'scan'>('all')
 
   const canMerge =
-    MERGING_ENABLED &&
+    ATTACHMENT_MERGING_ENABLED &&
     can('attachments.merge') &&
     can('attachments.view') &&
-    can('attachments.upload')
+    can('attachments.upload') &&
+    can('attachments.delete')
 
   const load = useCallback(async () => {
     try {
@@ -425,11 +426,19 @@ export default function AttachmentList({
       setMergeError('اختر مستندين على الأقل للدمج.')
       return
     }
+    const ok = await confirm({
+      title: 'دمج المستندات',
+      description:
+        'سيتم إنشاء ملف PDF واحد وحذف المستندات الأصلية بعد الدمج. لا يمكن التراجع.',
+      confirmLabel: 'دمج وحذف الأصل',
+      destructive: true,
+    })
+    if (!ok) return
     setMergeBusy(true)
     setMergeError(null)
     try {
       const result = await mergeAttachments(customerId, selectedIds, mergeLabel.trim())
-      setNotice(`تم إنشاء «${result.attachment.label ?? 'مستند مدمج'}» (${result.pages} صفحات) دون حذف الأصل.`)
+      setNotice(`تم إنشاء «${result.attachment.label ?? 'مستند مدمج'}» (${result.pages} صفحات) وحُذفت المستندات الأصلية.`)
       setSelecting(false)
       setSelectedIds([])
       await load()
@@ -549,6 +558,9 @@ export default function AttachmentList({
       {selecting ? (
         <Card className="mb-3 p-4">
           <p className="text-sm font-semibold text-v2-ink">دمج المستندات في PDF واحد</p>
+          <p className="mt-1 text-xs font-medium text-v2-danger">
+            ستُحذف المستندات الأصلية بعد إنشاء الملف المدمج. لا يمكن التراجع.
+          </p>
           {selectedItems.length > 0 ? (
             <ol className="mt-3 space-y-2">
               {selectedItems.map((attachment, index) => (

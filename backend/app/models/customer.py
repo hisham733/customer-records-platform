@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     String,
@@ -52,6 +53,8 @@ class Customer(Base):
     location: Mapped[str] = mapped_column(
         String(255), nullable=False, default="", server_default=text("''")
     )
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     name_search: Mapped[str] = mapped_column(
         String(255), nullable=False, default="", server_default=text("''")
     )

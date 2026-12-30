@@ -56,11 +56,13 @@ def test_merge_pdf_and_image_in_requested_order(client, db, admin, attachment_ro
     assert body["source_ids"] == [first["id"], second["id"], third["id"]]
 
     items = client.get(f"/api/customers/{customer['id']}/attachments").json()["items"]
-    assert len(items) == 4
-    assert {first["id"], second["id"], third["id"]} <= {item["id"] for item in items}
-    assert client.get(first["public_url"]).status_code == 200
-    assert client.get(second["public_url"]).status_code == 200
-    assert client.get(third["public_url"]).status_code == 200
+    assert len(items) == 1
+    assert items[0]["id"] == body["attachment"]["id"]
+    assert {first["id"], second["id"], third["id"]}.isdisjoint({item["id"] for item in items})
+    assert client.get(first["public_url"]).status_code == 404
+    assert client.get(second["public_url"]).status_code == 404
+    assert client.get(third["public_url"]).status_code == 404
+    assert len(list(attachment_root.rglob("*.*"))) == 1
 
     event = db.execute(
         select(AuditEvent).where(AuditEvent.action == "attachment.merged")

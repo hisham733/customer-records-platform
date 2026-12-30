@@ -186,7 +186,7 @@ const RECENT_CUSTOMERS: CustomerRow[] = [
 const customerColumns: Column<CustomerRow>[] = [
   {
     key: 'house',
-    header: 'السكن',
+    header: 'رقم المنزل',
     render: (row) => (
       <span className="font-mono text-sm font-semibold text-v2-action" dir="ltr">
         {row.house}
@@ -266,7 +266,7 @@ const ACTIVITY: { icon: LucideIcon; title: string; meta: string; tone: string }[
   },
   {
     icon: GitMerge,
-    title: 'دمج مستندين للسكن 43-6',
+    title: 'دمج مستندين لرقم المنزل 43-6',
     meta: 'أحمد علي · أمس',
     tone: 'bg-v2-brass/10 text-v2-brass',
   },
@@ -508,7 +508,7 @@ export function CustomerDetailMockup() {
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                    السكن 43-6
+                    رقم المنزل 43-6
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <Clock className="h-3.5 w-3.5" aria-hidden="true" />

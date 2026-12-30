@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import type { Customer } from '../lib/customers'
 import { formatDate } from '../lib/format'
@@ -13,6 +13,8 @@ export default function CustomerTable({
   scan?: boolean
 }) {
   const navigate = useNavigate()
+  const location = useLocation()
+  const from = location.pathname + location.search
 
   return (
     <Card className="overflow-hidden">
@@ -21,7 +23,7 @@ export default function CustomerTable({
           <thead className="sticky top-0 z-10 bg-v2-card/95 backdrop-blur">
             <tr className="border-b border-v2-line">
               <th scope="col" className="px-4 py-2.5 text-start text-[11px] font-semibold text-v2-ink-3">
-                السكن
+                رقم المنزل
               </th>
               <th scope="col" className="px-4 py-2.5 text-start text-[11px] font-semibold text-v2-ink-3">
                 البلوك
@@ -50,11 +52,11 @@ export default function CustomerTable({
                     if (event.target instanceof Element && event.target.closest('a,button')) {
                       return
                     }
-                    navigate(path)
+                    navigate(path, { state: { from } })
                   }}
                 >
                   <td className="px-4 py-3 text-start font-mono text-sm font-semibold">
-                    <Link className="text-v2-action underline-offset-2 hover:underline" to={path}>
+                    <Link className="text-v2-action underline-offset-2 hover:underline" to={path} state={{ from }}>
                       <HouseNumber value={customer.canonical_house_number} />
                     </Link>
                   </td>
@@ -63,6 +65,7 @@ export default function CustomerTable({
                     <Link
                       className="font-medium text-v2-ink underline-offset-2 hover:text-v2-action hover:underline"
                       to={path}
+                      state={{ from }}
                     >
                       {customer.full_name}
                     </Link>

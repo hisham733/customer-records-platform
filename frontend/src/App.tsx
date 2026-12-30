@@ -2,7 +2,6 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 
 import AppShell from './components/AppShell'
-import PwaUpdateBanner from './components/PwaUpdateBanner'
 import ProtectedRoute from './components/ProtectedRoute'
 import { ListSkeleton } from './components/ui/Skeleton'
 import ChangePasswordPage from './pages/ChangePasswordPage'
@@ -126,7 +125,6 @@ export default function App() {
                 </Route>
               </Routes>
             </Suspense>
-            <PwaUpdateBanner />
             </DialogProvider>
           </SettingsProvider>
         </BrandingProvider>

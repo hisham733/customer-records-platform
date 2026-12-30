@@ -6,6 +6,16 @@ import NewCustomerPage from '../src/pages/NewCustomerPage'
 import { createCustomer } from '../src/lib/customers'
 
 vi.mock('../src/lib/auth', () => ({ useCan: () => () => true }))
+vi.mock('../src/components/LocationPickerMap', () => ({
+  default: ({ onConfirm }: { onConfirm: (latitude: number, longitude: number) => void }) => (
+    <div>
+      <p>map-picker</p>
+      <button type="button" onClick={() => onConfirm(24.5, 46.5)}>
+        confirm-map
+      </button>
+    </div>
+  ),
+}))
 
 vi.mock('../src/lib/customers', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/customers')>()
@@ -19,7 +29,22 @@ beforeEach(() => {
 })
 
 describe('NewCustomerPage', () => {
-  it('saves name, block, housing and note then opens the record', async () => {
+  it('selects coordinates from the map picker', async () => {
+    render(
+      <MemoryRouter initialEntries={['/customers/new']}>
+        <Routes>
+          <Route path="/customers/new" element={<NewCustomerPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'اختيار من الخريطة' }))
+    expect(await screen.findByText('map-picker')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'confirm-map' }))
+    expect(await screen.findByText('24.500000, 46.500000')).toBeInTheDocument()
+  })
+
+  it('saves name, block, house number and note then opens the record', async () => {
     mockedCreate.mockResolvedValue({
       id: 'c1',
       canonical_house_number: '43-6',
@@ -45,7 +70,7 @@ describe('NewCustomerPage', () => {
 
     fireEvent.change(screen.getByLabelText('المالك'), { target: { value: 'أحمد علي' } })
     fireEvent.change(screen.getByLabelText('البلوك'), { target: { value: 'البلوك 4' } })
-    fireEvent.change(screen.getByLabelText('السكن'), { target: { value: '43 -- 6' } })
+    fireEvent.change(screen.getByLabelText('رقم المنزل'), { target: { value: '43 -- 6' } })
     fireEvent.change(screen.getByLabelText('الهاتف'), { target: { value: '123456789' } })
     fireEvent.change(screen.getByLabelText('الموقع'), { target: { value: 'حي الصفا' } })
     fireEvent.click(screen.getByRole('button', { name: 'حفظ العميل' }))
@@ -56,6 +81,8 @@ describe('NewCustomerPage', () => {
         full_name: 'أحمد علي',
         phone: '123456789',
         location: 'حي الصفا',
+        latitude: null,
+        longitude: null,
         block: 'البلوك 4',
         notes: null,
       }),

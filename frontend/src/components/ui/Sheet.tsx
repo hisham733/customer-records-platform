@@ -27,7 +27,7 @@ export default function Sheet({
         <Dialog.Overlay className="fixed inset-0 z-40 bg-v2-navy/50 backdrop-blur-[2px] data-[state=open]:animate-v2-fade-in" />
         <Dialog.Content
           className={cn(
-            'fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto rounded-t-2xl border border-v2-line bg-v2-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-v2-lg data-[state=open]:animate-v2-slide-up dark:border-v2-line sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:pb-5',
+            'fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto rounded-t-2xl border border-v2-line bg-v2-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-v2-lg data-[state=open]:animate-v2-slide-up sm:data-[state=open]:animate-v2-fade-in dark:border-v2-line sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:pb-5',
             className,
           )}
         >

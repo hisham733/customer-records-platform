@@ -10,10 +10,10 @@ from ..models.customer import Customer
 from ..models.owner_history import CustomerOwnerHistory
 from ..models.user import User
 from ..schemas.errors import ValidationFailure
-from .arabic import normalize_house_query, normalize_query
+from .arabic import normalize_arabic, normalize_house_query, normalize_query
 
-DEFAULT_PAGE_SIZE = 500
-MAX_PAGE_SIZE = 1000
+DEFAULT_PAGE_SIZE = 20
+MAX_PAGE_SIZE = 500
 
 
 def _escape_like(value: str) -> str:
@@ -95,6 +95,7 @@ def list_owner_register(
     db: Session,
     *,
     q: str | None = None,
+    block: str | None = None,
     page: int = 1,
     page_size: int = DEFAULT_PAGE_SIZE,
 ) -> tuple[list[dict], int, int]:
@@ -110,6 +111,11 @@ def list_owner_register(
         CustomerOwnerHistory.action != "initial"
     )
     statement = select(Customer).where(Customer.id.in_(changed_ids))
+    if block and block.strip():
+        block_pattern = f"%{_escape_like(normalize_arabic(block))}%"
+        statement = statement.where(
+            Customer.block_search.like(block_pattern, escape="\\")
+        )
     if q and q.strip():
         normalized = normalize_query(q) or q.strip()
         pattern = f"%{_escape_like(normalized)}%"
